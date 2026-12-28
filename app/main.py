@@ -137,7 +137,13 @@ async def guard(request: Request, call_next):
     public = path.startswith("/collect/")
     origin = request.headers.get("origin")
     login = request.method == "POST" and path in ("/api/session", "/api/register")
-    if not login and path.startswith("/api") and not await auth.authorized(request):
+    status = request.method == "GET" and path == "/api/registration"
+    if (
+        not status
+        and not login
+        and path.startswith("/api")
+        and not await auth.authorized(request)
+    ):
         return await throttle(("failed", source(request)), 15) or Response(
             status_code=401
         )
@@ -206,6 +212,7 @@ async def sites(request: Request):
 @app.put("/api/sites/{key}")
 async def configure(request: Request, key: str, config: Site):
     if key == "new":
+        await auth.require_owner(request)
         key = secrets.token_hex(10)
         async with store.pool.acquire() as db, db.transaction():
             await db.execute(

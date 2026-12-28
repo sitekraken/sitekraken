@@ -43,11 +43,16 @@ export async function api(
             " seconds."
         : res.status === 401
           ? "Check your email and password."
-          : res.status === 403
+          : res.status === 403 && typeof detail !== "string"
             ? "You don’t have access to this website. Ask a site admin for access."
             : res.status === 413
               ? "This upload is too large. Choose a smaller icon."
-              : res.status >= 500
+              : res.status >= 500 &&
+                  !(
+                    path === "register" &&
+                    res.status === 503 &&
+                    typeof detail === "string"
+                  )
                 ? "SiteKraken is temporarily unavailable. Try again in a moment."
                 : field === "email"
                   ? "Enter a valid email address, such as alex@example.org."

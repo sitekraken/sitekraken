@@ -14,17 +14,19 @@ class ServiceTests(unittest.TestCase):
     def setUpClass(cls):
         assert os.getenv("SKBENCH") == "yes"
         cls.http = httpx.Client(base_url="http://gateway:8080")
-        cls.password = secrets.token_urlsafe()
-        cls.users = []
-        for _ in range(2):
-            email = secrets.token_hex(10) + "@example.org"
-            r = cls.http.post(
-                "/api/register", json={"email": email, "password": cls.password}
-            )
-            r.raise_for_status()
-            cls.users.append((email, {"Authorization": "Bearer " + r.json()["token"]}))
-        cls.admin = cls.users[0][1]
-        cls.viewer = cls.users[1][1]
+        cls.password = os.environ["TEST_OWNER_PASSWORD"]
+        email = "owner@example.org"
+        endpoint = (
+            "/api/register"
+            if cls.http.get("/api/registration").json()["setup"]
+            else "/api/session"
+        )
+        credentials = {"email": email, "password": cls.password}
+        if endpoint == "/api/register":
+            credentials["registration_key"] = os.environ["REGISTRATION_KEY"]
+        token = cls.http.post(endpoint, json=credentials).json()["token"]
+        cls.admin = {"Authorization": "Bearer " + token}
+        cls.users = [(email, cls.admin)]
         cls.origin = {"Origin": "https://example.org", "Content-Type": "text/plain"}
         cls.config = {
             "name": "Test",
@@ -36,6 +38,79 @@ class ServiceTests(unittest.TestCase):
             "/api/sites/new", headers=cls.admin, json=cls.config
         ).json()["id"]
         cls.path = "/collect/" + cls.key
+        email = secrets.token_hex(10) + "@example.org"
+        try:
+            cls.http.put(
+                "/api/registration",
+                headers=cls.admin,
+                json={"public_registration": True},
+            ).raise_for_status()
+            result = cls.http.post(
+                "/api/register",
+                json={"email": email, "password": secrets.token_urlsafe()},
+            ).json()
+        finally:
+            cls.http.put(
+                "/api/registration",
+                headers=cls.admin,
+                json={"public_registration": False},
+            ).raise_for_status()
+        cls.viewer = {"Authorization": "Bearer " + result["token"]}
+        cls.users.append((email, cls.viewer))
+
+    def test_registration(self):
+        data = {
+            "email": secrets.token_hex(10) + "@example.org",
+            "password": secrets.token_urlsafe(),
+        }
+        self.assertEqual(
+            self.http.post(
+                "/api/register",
+                json={**data, "registration_key": os.environ["REGISTRATION_KEY"]},
+            ).status_code,
+            403,
+        )
+        code = self.http.post(
+            "/api/team/" + self.key,
+            headers=self.admin,
+            json={"email": data["email"], "role": "admin"},
+        ).json()["code"]
+        data["invitation"] = code
+        self.assertEqual(
+            self.http.post(
+                "/api/register", json={**data, "email": "wrong@example.org"}
+            ).status_code,
+            400,
+        )
+        user = self.http.post("/api/register", json=data).json()
+        self.assertEqual(user["site"], self.key)
+        self.assertEqual(self.http.post("/api/register", json=data).status_code, 400)
+        headers = {"Authorization": "Bearer " + user["token"]}
+        self.assertEqual(
+            self.http.post(
+                "/api/join", headers=headers, json={"code": code}
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.http.put(
+                "/api/sites/new", headers=headers, json=self.config
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.http.put(
+                "/api/registration", headers=headers, json={"public_registration": True}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.http.post(
+                "/api/session",
+                json={"email": "wrong@example.org", "password": data["password"]},
+            ).status_code,
+            401,
+        )
 
     def test_bounce(self):
         key = self.http.put(

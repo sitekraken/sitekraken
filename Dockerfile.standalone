@@ -9,7 +9,6 @@ ENV PATH="/usr/lib/postgresql/17/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITE
 COPY nginx.conf .
 COPY standalone standalone
 COPY app app
-RUN sed -i 's/<html lang="en">/<html lang="en" data-registration-key>/' app/static/index.html
 EXPOSE 8080
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=15s --timeout=5s --start-period=90s CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/health',timeout=4)"

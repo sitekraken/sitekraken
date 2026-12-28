@@ -1,7 +1,6 @@
 // Run from the repository root with Playwright and Chrome installed.
 // Default mode serves local JS and intercepts events. --integration uses skbench.
 const { chromium } = require("playwright");
-const { randomUUID } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const http = require("node:http");
@@ -10,8 +9,8 @@ const { setTimeout: wait } = require("node:timers/promises");
 const integration = process.argv.includes("--integration");
 const base = "http://127.0.0.1:18140";
 const credentials = {
-  email: randomUUID() + "@example.org",
-  password: randomUUID(),
+  email: "owner@example.org",
+  password: process.env.TEST_OWNER_PASSWORD,
 };
 let token, origin;
 async function api(path, method = "GET", body) {
@@ -147,12 +146,19 @@ async function main() {
       assert.equal(
         execFileSync(
           "docker",
-          ["compose", "-p", "skbench", "port", "gateway", "8080"],
+          [
+            "compose",
+            "-p",
+            process.env.TEST_PROJECT || "skbench",
+            "port",
+            "gateway",
+            "8080",
+          ],
           { encoding: "utf8" },
         ).trim(),
         "127.0.0.1:18140",
       );
-      token = (await api("register", "POST", credentials)).token;
+      token = (await api("session", "POST", credentials)).token;
     }
     const runs = [];
     for (const mode of ["aggregate", "journey", "off", "decline"])
@@ -175,7 +181,7 @@ async function main() {
       }
       const dashboard = await browser.newPage();
       dashboard.setDefaultTimeout(5000);
-      await dashboard.goto(base);
+      await dashboard.goto(base + "?site=" + runs[0].id);
       await dashboard.click("#auth");
       await dashboard.fill("[name=email]", credentials.email);
       await dashboard.fill("[name=password]", credentials.password);

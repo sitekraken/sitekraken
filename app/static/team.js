@@ -14,7 +14,7 @@ export async function team({ api, key, modal }) {
   const rows = members
     .map(
       (m) =>
-        `<div class="member"><span>${esc(m.email)}</span>${me === m.id ? "<small>Admin · You</small>" : `<select aria-label="Role for ${esc(m.email)}" data-account="${m.id}">${options(m.role)}</select><button type="button" data-remove="${m.id}">Remove</button>`}</div>`,
+        `<div class="member"><span>${esc(m.email)}</span>${m.owner ? "<small>Owner</small>" : me === m.id ? "<small>Admin · You</small>" : `<select aria-label="Role for ${esc(m.email)}" data-account="${m.id}">${options(m.role)}</select><button type="button" data-remove="${m.id}">Remove</button>`}</div>`,
     )
     .join("");
   const invites = pending

@@ -32,31 +32,46 @@ export function modal(title, html, submit) {
 }
 $("#close").onclick = () => dialog.close();
 
-export function login(onLogin, register = false, invitation = false) {
-  const title = register ? "Create account" : "Sign in";
+export function login(onLogin, register = false, invitation, policy = {}) {
+  const setup = policy.setup;
+  const canSwitch = !setup && (invitation || policy.public_registration);
+  const title = setup
+    ? "Create owner account"
+    : register
+      ? "Create account"
+      : "Sign in";
   modal(
     title,
     `<form>${invitation ? "<p>Use the email address your site administrator invited.</p>" : ""}
  <label>Email address<input type="email" name="email" autocomplete="email" required autofocus></label>
  <label>Password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="${register ? "new" : "current"}-password" required></label>
  ${register ? "<p>Use at least 12 characters.</p>" : ""}
- ${register && document.documentElement.hasAttribute("data-registration-key") ? '<label>Registration key<input type="password" name="registration_key" autocomplete="off" required></label>' : ""}
- <button class="black">${title}</button></form><button id="switchAuth">${register ? "Already registered? Sign in" : "Create an account"}</button>`,
+ ${setup ? '<label>Setup key<input type="password" name="registration_key" autocomplete="off" required></label><p>Use REGISTRATION_KEY from your server environment.</p>' : ""}
+ <button class="black">${title}</button></form>${canSwitch ? `<button id="switchAuth">${register ? "Already registered? Sign in" : "Create an account"}</button>` : ""}`,
     async (f) => {
       const result = await api(
         register ? "register" : "session",
         "POST",
-        Object.fromEntries(f),
+        {
+          ...Object.fromEntries(f),
+          ...(register && invitation ? { invitation } : {}),
+        },
         "",
       );
 
       sessionStorage.setItem("sk-session", result.token);
+      if (setup) {
+        location.replace("/settings?site=new");
+        return;
+      }
       dialog.close();
-      await onLogin();
+      await onLogin(result.site);
       if (!dialog.open) toast(register ? "Account created" : "Signed in");
     },
   );
-  $("#switchAuth").onclick = () => login(onLogin, !register, invitation);
+  if (canSwitch)
+    $("#switchAuth").onclick = () =>
+      login(onLogin, !register, invitation, policy);
 }
 export function install(site) {
   const tag = `<script defer src="${location.origin}/tracker.js" data-site="${site}"></script>`;

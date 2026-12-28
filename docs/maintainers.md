@@ -25,7 +25,7 @@ python3 scripts/export_public.py
 python3 -m http.server 9000 --bind 127.0.0.1 --directory public-site
 ```
 
-Visit http://127.0.0.1:9000/. The export includes the landing page, **/demo/** and **/docs/**. The demo generates sample data locally. It has no accounts or analytics API credentials. Publish only `public-site/` or `sitekraken-public.zip` at a domain root. Use a subdomain such as `demo.example.org` to link from an existing site. Never publish the repository root or .env.
+Visit http://127.0.0.1:9000/. The export includes the landing page, **/demo/** and **/docs/**. The demo generates sample data locally. The official sitekraken/sitekraken GitHub Pages build adds the SiteKraken tracker to every page and updates the privacy notice. Local exports and forks omit this tracker. Publish only `public-site/` or `sitekraken-public.zip` at a domain root. Use a subdomain such as `demo.example.org` to link from an existing site. Never publish the repository root or .env.
 
 | Host | Deployment |
 | --- | --- |
@@ -36,10 +36,12 @@ Visit http://127.0.0.1:9000/. The export includes the landing page, **/demo/** a
 
 With Chrome and Playwright installed, run `python3 scripts/export_public.py` followed by `node tests/public.cjs` to check the standalone site, report explanations and mobile layout. Run `node tests/setup.cjs` against the isolated skbench stack below to verify both new-site wizard paths. Run `node tests/reports.cjs` for the report switcher.
 
-Use a separate Compose project and data volumes. The integration and recovery scripts create synthetic data. Run tests from the repository root with Node.js and Docker.
+Use a fresh, isolated skbench project and data volumes. Keep the test owner password for repeat runs against these volumes. The test suite briefly enables public registration. The integration and recovery scripts create synthetic data. Run tests from the repository root with Node.js and Docker.
 
 ```sh
 export SITE_PORT=18140
+export REGISTRATION_KEY="$(openssl rand -hex 32)"
+export TEST_OWNER_PASSWORD="$(openssl rand -hex 32)"
 docker compose -p skbench up -d --build --wait --scale worker=2
 sh tests/run.sh
 node tests/load.mjs 500 16
@@ -48,7 +50,7 @@ docker compose -p skbench stop worker
 docker compose -p skbench exec -T -e SKBENCH=yes api python -B - < tests/recovery.py
 docker compose -p skbench start worker
 docker compose -p skbench down
-unset SITE_PORT
+unset SITE_PORT REGISTRATION_KEY TEST_OWNER_PASSWORD
 ```
 
 The load test accepts positional arguments in this order.

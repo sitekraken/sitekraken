@@ -1,6 +1,7 @@
 """Run once before starting writers. Existing raw events remain untouched."""
 
 import asyncio
+import os
 
 from . import store
 from .store import sql
@@ -36,9 +37,21 @@ async def migrate():
         CREATE TABLE IF NOT EXISTS members(site text REFERENCES sites(id),account bigint REFERENCES accounts(id),role text NOT NULL CHECK(role IN ('admin','viewer')),PRIMARY KEY(site,account));
         CREATE INDEX IF NOT EXISTS by_account ON members(account);
         CREATE TABLE IF NOT EXISTS invites(site text REFERENCES sites(id),email text,role text NOT NULL,digest text UNIQUE NOT NULL,expires timestamptz NOT NULL,issuer bigint REFERENCES accounts(id),PRIMARY KEY(site,email));
+        CREATE TABLE IF NOT EXISTS server_settings(
+            singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+            owner bigint REFERENCES accounts(id),
+            public_registration boolean NOT NULL DEFAULT false);
+        INSERT INTO server_settings DEFAULT VALUES ON CONFLICT DO NOTHING;
         DROP TABLE IF EXISTS bootstrap;
         DELETE FROM invites WHERE expires<=now();
         """)
+        # Existing accounts predate server ownership. Never infer it from signup order.
+        if email := os.getenv("OWNER_EMAIL", "").strip().lower():
+            await db.execute(
+                """UPDATE server_settings SET owner=a.id FROM accounts a
+                   WHERE owner IS NULL AND a.email=$1""",
+                email,
+            )
         await sql("""CREATE TABLE IF NOT EXISTS events (
             site String, ts DateTime('UTC'), kind LowCardinality(String),
             path String, ref String, device LowCardinality(String),

@@ -30,7 +30,7 @@ Already downloaded the project? Start in the project folder and skip the first t
 
 **Keep your `.env` file private.** The setup script creates it with passwords and access tokens. Run the script only once. Back up this file along with your data.
 
-Open [SiteKraken](http://127.0.0.1:8140/) and select **Register**. Use your email address and a password of at least 12 characters.
+Open [SiteKraken](http://127.0.0.1:8140/) and choose **Create owner account**. Enter the `REGISTRATION_KEY` from your private `.env` file, your email and a password of at least 12 characters. Only the first account uses this key. If you already have an empty database and an older `.env`, generate a key with `openssl rand -hex 32` and set `REGISTRATION_KEY` before starting the API.
 
 The dashboard is available only on the machine running Docker. If you installed it on a remote server, run this on your computer and leave the terminal open. Replace `USER` and `HOST` with your SSH username and server address.
 
@@ -40,7 +40,7 @@ ssh -N -L 8140:127.0.0.1:8140 USER@HOST
 
 ## 2. Add your website
 
-1. Select **Add website** and give your site a name.
+1. The setup wizard opens automatically after owner registration. Enter your site name. For additional sites, select **+ Add website** in the website menu.
 2. Enter one allowed origin per line. An origin is the part of the address before the page path, including the port if present.
 3. Choose **Continue** to adjust privacy and optional tools, or **Skip to review** to keep the defaults.
 4. Select **Create website** and copy the script.
@@ -75,7 +75,7 @@ Paste the script once inside the `<head>` of each page you want to track. You ca
 <script defer src="https://analytics.example.com/tracker.js" data-site="YOUR_SITE_ID"></script>
 ```
 
-Keep the dashboard, registration, admin API and MCP server private. Anyone who can reach registration can create an account. The app does not send verification or password reset emails.
+Keep the dashboard, registration, admin API and MCP server private. Registration closes after setup. Invite teammates through **Team**. Only the owner can add websites or enable **Server → Public registration**. Public accounts still need site invitations. The app does not send verification or password reset emails.
 
 ## 4. Check that tracking works
 
@@ -113,6 +113,8 @@ Run these commands from the project folder.
 | View recent logs | `docker compose logs --tail 50` |
 
 **Before upgrading**, back up `.env` and the Docker volumes for PostgreSQL, ClickHouse and the event queue. Avoid `docker compose down -v` because it deletes these volumes.
+
+**Upgrading an installation that already has accounts?** Set `OWNER_EMAIL` in `.env` to an existing account you control before upgrading. Check the account carefully because email addresses are unverified. Existing users keep their site roles. Until an owner is assigned, nobody can add websites or open public registration. The migration ignores this setting once ownership is assigned.
 
 For a Git installation, run the following. Pausing the worker prevents it from writing events while the database updates.
 

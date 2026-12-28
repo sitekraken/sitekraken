@@ -44,9 +44,10 @@ sh setup.sh
 docker compose up -d --build
 docker compose ps</pre>
         <p>
-          Open <code>http://127.0.0.1:8140</code> on the Docker host. Register
-          with an email and a password of at least 12 characters. Choose
-          <b>Add website</b>.
+          Open <code>http://127.0.0.1:8140</code> on the Docker host. Choose
+          <b>Create owner account</b>. Enter <code>REGISTRATION_KEY</code> from
+          .env with an email and a password of at least 12 characters. The
+          <b>Add website</b> wizard opens automatically.
         </p>
         <h2 id="install">Install the tracker</h2>
         <ol>
@@ -71,7 +72,7 @@ docker compose ps</pre>
         <p>
           For production, use your public HTTPS tracker address. Restrict
           console access and registration, protect secrets and configure backups
-          before exposing your server. The static demo cannot collect events.
+          before exposing your server. The demo dashboard displays sample data.
         </p>
         <h2 id="privacy">Cookies and privacy</h2>
         <p>
@@ -132,6 +133,14 @@ docker compose ps</pre>
           page to see changes.
         </p>
         <h2 id="team">Team and MCP</h2>
+        <p>
+          Only the server owner can add websites or enable
+          <b>Server → Public registration</b>. By default, registration closes
+          after setup. Public accounts also need site invitations. If upgrading
+          a server with accounts, set <code>OWNER_EMAIL</code> to an existing
+          account you control and redeploy. This only applies until the owner is
+          assigned.
+        </p>
         <p>
           In Team, create a private invitation for a matching email. Admins can
           change site settings and invite others. Viewers can read reports.
@@ -313,10 +322,10 @@ docker compose up -d --build</pre>
           one instance and a persistent disk at <code>/data</code>.
         </p>
         <p>
-          Open the service URL, choose Register and enter the generated
-          <code>REGISTRATION_KEY</code> from the Render environment alongside
-          your own email and password. Share the key privately with anyone you
-          authorize to create an account. Back up your disk before upgrades.
+          Open the service URL, choose <b>Create owner account</b> and enter the
+          generated <code>REGISTRATION_KEY</code> from the Render environment
+          alongside your own email and password. Keep the key private. Invite
+          teammates from Team. Back up your disk before upgrades.
         </p>
         <h3>Render with separate services</h3>
         <p>
@@ -351,8 +360,9 @@ docker compose up -d --build</pre>
           <li>
             Create a private API service from the repository Dockerfile. Set
             DB_HOST, PG_HOST, QUEUE_HOST and STATE_HOST to the corresponding
-            private hosts. Add DB_PASSWORD, PG_PASSWORD, KV_PASSWORD and
-            MCP_BACKEND_SECRET. Use <code>python -B -m app.migrate</code> as the
+            private hosts. Add REGISTRATION_KEY, DB_PASSWORD, PG_PASSWORD,
+            KV_PASSWORD and MCP_BACKEND_SECRET. Use
+            <code>python -B -m app.migrate</code> as the
             <a href="https://render.com/docs/deploys">pre-deploy command</a>
             before starting the API on port 8000. Wait for
             <code>/health</code> to return ready.

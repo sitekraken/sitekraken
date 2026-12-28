@@ -1,5 +1,4 @@
 // Only target the isolated Docker Compose project. Never accept a remote URL.
-import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -48,9 +47,9 @@ async function api(path, body) {
   return res.json();
 }
 token = (
-  await api("register", {
-    email: randomUUID() + "@example.org",
-    password: randomUUID(),
+  await api("session", {
+    email: "owner@example.org",
+    password: process.env.TEST_OWNER_PASSWORD,
   })
 ).token;
 const sites = [];

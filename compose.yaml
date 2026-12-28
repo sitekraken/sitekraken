@@ -62,6 +62,9 @@ services:
     tmpfs: [/data]
   migrate:
     <<: *app
+    environment:
+      <<: *credentials
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
     command: ["python","-B","-m","app.migrate"]
     depends_on:
       db: {condition: service_healthy}
@@ -73,6 +76,7 @@ services:
     environment:
       <<: *credentials
       MCP_BACKEND_SECRET: ${MCP_BACKEND_SECRET:?}
+      REGISTRATION_KEY: ${REGISTRATION_KEY:-}
       QUEUE_CAPACITY: ${QUEUE_CAPACITY:-200000}
     restart: unless-stopped
     deploy:

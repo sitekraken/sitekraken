@@ -1,9 +1,20 @@
 """Build a standalone public site from an explicit list of public assets."""
 
+import os
 import re
 from pathlib import Path
 from shutil import copyfile
 from zipfile import ZIP_DEFLATED, ZipFile
+
+# GitHub Actions supplies this value. Local exports and forks stay untracked.
+official_pages = os.getenv("GITHUB_REPOSITORY", "").lower() == "sitekraken/sitekraken"
+tracker = '<script defer src="https://sitekraken.onrender.com/tracker.js" data-site="9ced097dc575e22a3f1a"></script>'
+notice = """This website uses SiteKraken at sitekraken.onrender.com to measure visits.
+          Page views and live activity can be recorded before your choice.
+          Allow enables visitor cookies, bounce measurement, click tracking and
+          journeys. Decline stores your choice. The sample dashboard and
+          interactive previews use simulated data. Feedback submitted through
+          the live feedback widget goes to the site operator."""
 
 root = Path(__file__).resolve().parents[1]
 assets = root / "app/static"
@@ -72,6 +83,14 @@ with ZipFile(root / "sitekraken-public.zip", "w", compression=ZIP_DEFLATED) as a
                 lambda m, prefix=prefix: m[1] + prefix,
                 source.read_text(encoding="utf-8"),
             )
+            if official_pages:
+                html = html.replace("</head>", f"  {tracker}\n  </head>", 1)
+                html = re.sub(
+                    r"<!-- public-notice -->.*?<!-- /public-notice -->",
+                    notice,
+                    html,
+                    flags=re.DOTALL,
+                )
             target.write_text(html, encoding="utf-8")
         else:
             copyfile(source, target)

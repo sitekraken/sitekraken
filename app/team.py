@@ -71,25 +71,7 @@ async def revoke(request: Request, key: str, email: EmailStr):
 async def join(request: Request, data: auth.Code):
     uid = request.state.uid
     async with store.pool.acquire() as db, db.transaction():
-        invite = await db.fetchrow(
-            """DELETE FROM invites WHERE digest=$1 AND expires>now()
-         AND email=(SELECT email FROM accounts WHERE id=$2)
-         AND EXISTS (SELECT 1 FROM members m WHERE m.site=invites.site AND m.account=invites.issuer AND m.role='admin')
-         RETURNING site,role""",
-            auth.digest(data.code),
-            uid,
-        )
-        if not invite:
-            raise HTTPException(
-                400, "Check the invitation link, expiry and signed-in email."
-            )
-        await db.execute(
-            "INSERT INTO members VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-            invite["site"],
-            uid,
-            invite["role"],
-        )
-    return {"id": invite["site"]}
+        return {"id": await auth.accept_invite(db, uid, data.code)}
 
 
 @router.put("/api/team/{key}/{account}")
@@ -100,6 +82,8 @@ async def modify(request: Request, key: str, account: int, data: Role | None = N
     async with store.pool.acquire() as db, db.transaction():
         await db.execute("SELECT id FROM sites WHERE id=$1 FOR UPDATE", key)
         await auth.access(request, key, True, db)
+        if await db.fetchval("SELECT owner=$1 FROM server_settings", account):
+            raise HTTPException(403, "The server owner's access cannot be changed.")
         if request.method == "DELETE":
             await db.execute(
                 "DELETE FROM members WHERE site=$1 AND account=$2", key, account
