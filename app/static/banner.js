@@ -1,12 +1,9 @@
-export function bannerCopy(config) {
+export function bannerCopy(config = {}) {
   const defaults = {
-    banner_title: "Analytics cookies",
+    banner_title: "Cookies and analytics",
     banner_message:
-      "We count page views without cookies. Allow a 90-day cookie to recognize repeat visits? We remember your choice for 90 days and count banner choices without visitor IDs." +
-      (config.clicks !== false
-        ? " Click reports include control labels and destination paths."
-        : ""),
-    banner_allow: "Allow",
+      "We collect basic website statistics without cookies. With your permission, we also use cookies to better understand returning visits and improve your experience.",
+    banner_allow: "Accept cookies",
     banner_decline: "Decline",
   };
   for (const key of Object.keys(defaults))

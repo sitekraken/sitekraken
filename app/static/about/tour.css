@@ -18,6 +18,11 @@ body {
   gap: 32px;
   height: 76px;
 }
+.tour .lock,
+.tour #totals b,
+.tour h3 {
+  letter-spacing: -0.01em;
+}
 .tour main {
   padding: 0 0 60px;
   width: min(1180px, 92%);
@@ -56,8 +61,8 @@ body {
 .closing h2,
 .faq h2 {
   font-weight: 650;
-  letter-spacing: -0.065em;
-  line-height: 1.04;
+  letter-spacing: -0.018em;
+  line-height: 1.1;
   text-wrap: balance;
 }
 .hero h1 {
@@ -69,7 +74,7 @@ body {
   font-style: normal;
   color: #1755d6;
   white-space: nowrap;
-  letter-spacing: -0.065em;
+  letter-spacing: inherit;
 }
 .hero p,
 .closing p {
@@ -148,7 +153,7 @@ body {
 }
 .meta b {
   font-size: 22px;
-  letter-spacing: -1px;
+  letter-spacing: -0.01em;
 }
 .online {
   background: #ddf7ea;
@@ -255,7 +260,7 @@ body {
 .panel h2 {
   font-size: clamp(31px, 3.45vw, 46px);
   line-height: 1.08;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.015em;
   margin-top: 14px;
   text-wrap: balance;
 }
@@ -459,7 +464,7 @@ body {
   display: block;
   font-size: 26px;
   margin: 6px 0 22px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.01em;
 }
 .terminal div {
   display: flex;
@@ -508,7 +513,7 @@ body {
   cursor: pointer;
   font-weight: 550;
   font-size: clamp(18px, 2vw, 23px);
-  letter-spacing: -0.025em;
+  letter-spacing: normal;
   gap: 20px;
 }
 .faq summary::-webkit-details-marker {
@@ -619,7 +624,7 @@ body {
     padding: 9px 8px;
   }
   .hero h1 {
-    font-size: 9.1vw;
+    font-size: 8.9vw;
   }
   .actions {
     gap: 12px;
@@ -694,7 +699,7 @@ body {
   color: inherit;
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: normal;
   text-decoration: none;
 }
 .chat .between {

@@ -41,7 +41,9 @@ async function check(browser, mode) {
   if (consent || mode === "blocked") assert.deepEqual(signals, []);
   if (consent)
     await page
-      .getByText(mode === "allow" ? "Allow" : "Decline", { exact: true })
+      .getByText(mode === "allow" ? "Accept cookies" : "Decline", {
+        exact: true,
+      })
       .click();
   if (mode === "time") await page.waitForTimeout(10200);
   else if (mode === "scroll")

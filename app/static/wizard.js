@@ -94,7 +94,9 @@ export function websiteWizard(form) {
         control.closest("label").textContent.trim(),
         control.checked
           ? key === "feedback"
-            ? "On · 1 to " + fields.rating_scale.value
+            ? fields.rating_enabled.checked
+              ? "On · 1 to " + fields.rating_scale.value
+              : "On · Text only"
             : "On"
           : "Off",
       );

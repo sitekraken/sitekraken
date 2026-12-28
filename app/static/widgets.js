@@ -51,6 +51,8 @@ main{padding:18px 20px}
 .tile[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:7px}
 small{font-size:12px;color:#586174;margin-left:auto;overflow-wrap:anywhere}
 textarea{width:100%;height:125px;resize:vertical;cursor:text;margin:8px 0;font-size:16px}
+.rating-range{display:grid;grid-template-columns:1fr 1fr;gap:12px;color:#515a6a;font-size:13px;margin:-4px 0 18px;overflow-wrap:anywhere}
+.rating-range span:last-child{text-align:right}
 .ratings{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr))}.rating{padding:10px 2px;min-width:0;min-height:44px}
 form{padding:22px}
 form .row,section .row{margin:12px 0}
@@ -217,35 +219,46 @@ export function mount({
       "message-square-text",
     );
     title.textContent = config.prompt;
-    feedback(dialog, config.brand, config.rating_scale ?? 5, post, (label) =>
-      usage("feedback_widget", label),
-    );
+    feedback(dialog, config, post, (label) => usage("feedback_widget", label));
   }
 }
-function feedback(dialog, brand, scale, post, track) {
+function feedback(dialog, config, post, track) {
+  const { brand, rating_scale: scale = 5 } = config;
+  const enabled = config.rating_enabled !== false;
   const form = add(dialog, "form");
-  add(form, "p", "Rate your experience (optional)");
-  const row = add(form, "div", "", "row");
-  row.classList.add("ratings");
-  row.style.setProperty("--columns", scale > 5 ? Math.ceil(scale / 2) : scale);
-  row.setAttribute("role", "group");
-  row.setAttribute("aria-label", "Rate from 1 to " + scale);
-  let rating = 0;
-  for (let n = 1; n <= scale; n++) {
-    const b = button(
-      row,
-      String(n),
-      () => {
-        track("Rating clicked");
-        rating = rating === n ? 0 : n;
-        Array.from(row.children).forEach((el, i) =>
-          el.setAttribute("aria-pressed", rating === i + 1),
-        );
-      },
-      "rating",
+  let rating = 0,
+    row;
+  if (enabled) {
+    const low = config.rating_low?.trim() || "Very poor";
+    const high = config.rating_high?.trim() || "Excellent";
+    add(form, "p", "Rate your experience (optional)");
+    row = add(form, "div", "", "row");
+    row.classList.add("ratings");
+    row.style.setProperty(
+      "--columns",
+      scale > 5 ? Math.ceil(scale / 2) : scale,
     );
-    b.setAttribute("aria-label", n + " out of " + scale);
-    b.setAttribute("aria-pressed", "false");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", `Rate from 1, ${low}, to ${scale}, ${high}`);
+    for (let n = 1; n <= scale; n++) {
+      const b = button(
+        row,
+        String(n),
+        () => {
+          track("Rating clicked");
+          rating = rating === n ? 0 : n;
+          Array.from(row.children).forEach((el, i) =>
+            el.setAttribute("aria-pressed", rating === i + 1),
+          );
+        },
+        "rating",
+      );
+      b.setAttribute("aria-label", n + " out of " + scale);
+      b.setAttribute("aria-pressed", "false");
+    }
+    const range = add(form, "div", "", "rating-range");
+    add(range, "span", `1 · ${low}`);
+    add(range, "span", `${scale} · ${high}`);
   }
   const label = add(form, "label", "Your feedback");
   const input = add(label, "textarea");
@@ -290,8 +303,7 @@ function feedback(dialog, brand, scale, post, track) {
       const res = await post({
         kind: "feedback",
         message: input.value.trim(),
-        rating,
-        rating_scale: scale,
+        ...(enabled ? { rating, rating_scale: scale } : {}),
       });
       if (res.status === 409) {
         notice.textContent =

@@ -22,6 +22,7 @@ const toggles = [
   "journeys",
   "accessibility",
   "feedback",
+  "rating_enabled",
   "mcp",
 ];
 const sections = {
@@ -78,7 +79,9 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
         type="checkbox"
         role="switch"
         name={name}
-        defaultChecked={config[name] ?? name === "clicks"}
+        defaultChecked={
+          config[name] ?? ["clicks", "rating_enabled"].includes(name)
+        }
       />
     </label>
   );
@@ -188,20 +191,43 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
               {field("label", "Button label", 32)}
               {field("prompt", "Question", 120)}
               {field("brand", "Brand · blank to hide", 50)}
-              <label>
-                Rating scale
-                <select
-                  name="rating_scale"
-                  defaultValue={config.rating_scale ?? 5}
-                >
-                  {Array.from({ length: 9 }, (_, i) => (
-                    <option key={i} value={i + 2}>
-                      1 to {i + 2}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p>Earlier feedback keeps its original scale.</p>
+              {toggle("rating_enabled", "Show numeric rating")}
+              <div className="rating-options">
+                <label>
+                  Rating scale
+                  <select
+                    name="rating_scale"
+                    defaultValue={config.rating_scale ?? 5}
+                  >
+                    {Array.from({ length: 9 }, (_, i) => (
+                      <option key={i} value={i + 2}>
+                        1 to {i + 2}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="caption-fields">
+                  <label>
+                    Lowest rating label
+                    <input
+                      name="rating_low"
+                      maxLength={40}
+                      placeholder="Very poor"
+                      defaultValue={config.rating_low ?? ""}
+                    />
+                  </label>
+                  <label>
+                    Highest rating label
+                    <input
+                      name="rating_high"
+                      maxLength={40}
+                      placeholder="Excellent"
+                      defaultValue={config.rating_high ?? ""}
+                    />
+                  </label>
+                </div>
+                <p>Earlier feedback keeps its original scale.</p>
+              </div>
               {side("side", "", "right")}
               <div
                 dangerouslySetInnerHTML={{
@@ -209,8 +235,8 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
                 }}
               />
               <p>
-                Track opens, rating clicks, send attempts and successful
-                submissions.
+                Track opens, available rating clicks, send attempts and
+                successful submissions.
               </p>
             </article>
             <article id="connection">

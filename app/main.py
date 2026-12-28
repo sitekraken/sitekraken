@@ -36,6 +36,9 @@ class Site(BaseModel):
     banner_decline: str = Field(default="", max_length=32)
     accessibility: bool = False
     feedback: bool = False
+    rating_enabled: bool = True
+    rating_low: str = Field(default="Very poor", max_length=40)
+    rating_high: str = Field(default="Excellent", max_length=40)
     rating_scale: int = Field(default=5, ge=2, le=10, strict=True)
     label: str = Field(default="Feedback", min_length=1, max_length=32)
     prompt: str = Field(
@@ -367,6 +370,9 @@ async def collect(key: str, request: Request):
         if event.kind == "feedback":
             if not config["feedback"] or not event.message.strip():
                 raise HTTPException(400)
+            if not config.get("rating_enabled", True):
+                event.rating = 0
+                event.rating_scale = config.get("rating_scale", 5)
             if event.rating_scale != config.get("rating_scale", 5):
                 raise HTTPException(409, "The rating scale changed. Reload the page.")
             if event.rating > event.rating_scale:

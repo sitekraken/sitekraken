@@ -78,9 +78,9 @@ docker compose ps</pre>
         <p>
           Cookie recognition and journeys start off. In
           <b>Settings → Privacy</b>, enable recognition and the banner together
-          to wait for a choice before setting cookies. Allow creates a visitor
-          ID. Decline remembers the choice and removes the ID. Cookies last 90
-          days. Customize the copy under <b>Cookie banner</b>.
+          to wait for a choice before setting cookies. Accepting cookies creates
+          a visitor ID. Decline remembers the choice and removes the ID. Cookies
+          last 90 days. Customize the copy under <b>Cookie banner</b>.
         </p>
         <p>
           Page views and live presence can begin before a choice. With cookies
@@ -95,8 +95,8 @@ docker compose ps</pre>
           cookies off. It resets after 30 minutes away from the tab. The ID
           links only the visit start and first engagement signal. Raw signals
           follow the 90-day event retention period. With both cookie recognition
-          and the built-in banner enabled, measurement waits for Allow. Browsers
-          blocking session storage are excluded.
+          and the built-in banner enabled, measurement waits for consent.
+          Browsers blocking session storage are excluded.
         </p>
         <p>
           To reopen the built-in banner from a privacy link, run this after the
@@ -118,7 +118,7 @@ docker compose ps</pre>
           Enable <b>Track visitor journeys</b> for tab-level sequences, sections
           and scroll depth. It uses session storage without an extra prompt.
           With cookie recognition and the banner both on, clicks and journeys
-          wait for Allow.
+          wait for consent.
         </p>
         <p>
           Single-page apps should fire this once after each route change,
@@ -129,8 +129,9 @@ docker compose ps</pre>
         <p>
           Enable Accessibility or Feedback in Settings. Choose a side, button
           color and icon. Leave branding empty to hide it. Feedback defaults to
-          five points. Pick a maximum from 2 to 10 and save. Reload the tracked
-          page to see changes.
+          five points. Pick a maximum from 2 to 10 and label both ends of the
+          scale. Turn off <b>Show numeric rating</b> for text-only feedback.
+          Reload the tracked page to see changes.
         </p>
         <h2 id="team">Team and MCP</h2>
         <p>

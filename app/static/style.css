@@ -869,7 +869,11 @@ header a {
     display: none;
   }
 }
-#siteForm article > label.toggle {
+#feedback:has([name="rating_enabled"]:not(:checked)) .rating-options {
+  display: none;
+}
+#siteForm article > label.toggle,
+#siteForm .module-fields > label.toggle {
   display: flex;
   justify-content: space-between;
   align-items: center;

@@ -96,7 +96,7 @@ async function run(browser, mode) {
     await page.getByText("Decline", { exact: true }).waitFor();
     await press("Checkout");
     assert.equal((await page.context().cookies()).length, 0);
-    await press(mode === "decline" ? "Decline" : "Allow");
+    await press(mode === "decline" ? "Decline" : "Accept cookies");
   }
   await press("Checkout");
   await press("Docs");
@@ -203,11 +203,18 @@ async function main() {
       await dashboard.click("#settings");
       const switches = dashboard.getByRole("switch");
       await switches.first().waitFor();
-      assert.equal(await switches.count(), 7);
+      assert.equal(await switches.count(), 8);
       const access = dashboard.locator('[name="accessibility"]');
       const initial = await access.isChecked();
       await access.press("Space");
       assert.equal(await access.isChecked(), !initial);
+      await dashboard.check("[name=feedback]");
+      await dashboard.fill("[name=rating_low]", "Hard");
+      await dashboard.fill("[name=rating_high]", "Easy");
+      await dashboard.click("[name=rating_scale] + .picker");
+      await dashboard
+        .getByRole("option", { name: "1 to 10", exact: true })
+        .click();
       const custom = {
         banner_title: "Your privacy",
         banner_message: "Your choice. <b>Plain text</b>",
@@ -245,10 +252,37 @@ async function main() {
       );
       await user.getByText(custom.banner_allow, { exact: true }).click();
       assert.equal((await user.context().cookies()).length, 2);
+      await user.click(".tab");
+      await user.getByText("1 · Hard", { exact: true }).waitFor();
+      await user.getByText("10 · Easy", { exact: true }).waitFor();
+      await user.click('[aria-label="10 out of 10"]');
+      await user.fill("textarea", "A rated response");
+      await user.click("form .primary");
+      await user.getByText("Thank you for your feedback!").waitFor();
+      await dashboard.uncheck("[name=rating_enabled]");
+      assert.equal(await dashboard.isVisible(".rating-options"), false);
       await dashboard.click("#defaultBanner");
       await dashboard.click(".savebar button");
       await dashboard.getByText("Settings saved").waitFor();
       assert.equal((await api("sites"))[runs[0].id].banner_message, "");
+      await user.reload();
+      await user.click(".tab");
+      assert.equal(await user.locator(".ratings,.rating-range").count(), 0);
+      await user.fill("textarea", "A text-only response");
+      await user.click("form .primary");
+      await user.getByText("Thank you for your feedback!").waitFor();
+      await wait(2100);
+      const report = await api("report/" + runs[0].id + "?days=7");
+      assert.equal(
+        report.feedback.find((r) => r.message === "A rated response").rating,
+        10,
+      );
+      assert.equal(
+        report.feedback.find((r) => r.message === "A text-only response")
+          .rating,
+        0,
+      );
+      console.log("Rating labels, rated and text-only submissions verified");
       console.log(
         "Cookie banner preview, saved plain text, both choices and reset verified",
       );
