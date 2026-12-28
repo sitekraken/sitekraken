@@ -40,6 +40,12 @@ body {
 .hero {
   padding: clamp(38px, 5vw, 84px) 0 28px;
 }
+.hero .category {
+  margin-top: 14px;
+  font-size: clamp(14px, 1.3vw, 18px);
+  font-weight: 600;
+  color: #454b55;
+}
 .hero h1,
 .chapter h2,
 .closing h2,
@@ -608,7 +614,7 @@ body {
     padding: 9px 8px;
   }
   .hero h1 {
-    font-size: 9.65vw;
+    font-size: 9.1vw;
   }
   .actions {
     gap: 12px;

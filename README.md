@@ -1,6 +1,8 @@
 # SiteKraken
 
-SiteKraken is an open-source website analytics app you run on your own server. See live traffic, popular pages, clicks and visitor feedback in one dashboard. Cookies are off by default.
+SiteKraken is an **open-source website experience platform** you run on your own server. Use privacy-first analytics to see where visitors get stuck, collect feedback to understand why, and offer accessibility controls that make your site easier to use.
+
+Cookies are off by default. You can also connect an AI assistant through MCP to ask questions about aggregate reports.
 
 ## 1. Start SiteKraken
 
