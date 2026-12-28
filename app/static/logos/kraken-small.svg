@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+<title>SiteKraken</title>
+<defs><linearGradient id="blue" x1="0" y1="0" x2=".45" y2="1"><stop stop-color="#07b6f4"/><stop offset=".55" stop-color="#325dff"/><stop offset="1" stop-color="#7638ea"/></linearGradient></defs>
+<path fill="url(#blue)" d="M6 16C6 -3 30 -3 30 16Q31 20 34 16Q37 15 35 20Q33 24 28 23Q28 27 32 27Q35 30 30 31Q24 31 23 25Q21 29 25 32Q26 36 21 34Q18 32 18 29Q18 32 15 34Q10 36 11 32Q15 29 13 25Q12 31 6 31Q1 30 4 27Q8 27 8 23Q3 24 1 20Q-1 15 2 16Q5 20 6 16"/>
+<g fill="white"><circle cx="13" cy="14" r="3.5"/><circle cx="23" cy="14" r="3.5"/></g>
+<g fill="#101543"><circle cx="13.6" cy="14" r="1.9"/><circle cx="22.4" cy="14" r="1.9"/></g>
+<path d="M15.5 19Q18 22.5 20.5 19" fill="none" stroke="#101543" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

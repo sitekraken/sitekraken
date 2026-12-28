@@ -1,0 +1,184 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const origin = "http://127.0.0.1:18982";
+const prefix = process.env.PUBLIC_PREFIX || "";
+const base = origin + prefix;
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  const server = spawn("python3", [
+    "-m",
+    "http.server",
+    "18982",
+    "--bind",
+    "127.0.0.1",
+    "--directory",
+    process.env.PUBLIC_ROOT || "public-site",
+  ]);
+  server.stderr.resume();
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const p = await browser.newPage();
+    p.setDefaultTimeout(15000);
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("response", (r) => {
+      if (
+        r.status() >= 400 ||
+        !r.url().startsWith(base + "/") ||
+        r.url().includes("/api/")
+      )
+        errors.push(r.url());
+    });
+    for (const width of [1280, 390]) {
+      await p.setViewportSize({ width, height: 800 });
+      for (const url of ["/", "/docs/", "/demo/"]) {
+        await p.goto(base + url);
+        if (url === "/docs/") {
+          assert.equal(await p.locator("#glossary h3").count(), 22);
+          const active = async (id) => {
+            await p
+              .locator('aside a[aria-current="location"][href="#' + id + '"]')
+              .waitFor();
+            assert.equal(await p.locator("aside [aria-current]").count(), 1);
+          };
+          await active("start");
+          await p.click('aside a[href="#privacy"]');
+          await active("privacy");
+          await p.click('aside a[href="#hosting"]');
+          await active("hosting");
+          await p.goBack();
+          await active("privacy");
+          await p.evaluate(() =>
+            document.getElementById("cookie-visitors").scrollIntoView(),
+          );
+          await active("reports");
+          await p.evaluate(() =>
+            window.scrollTo(0, document.body.scrollHeight),
+          );
+          await active("help");
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await active("start");
+        } else await p.waitForSelector(".chart");
+        assert.equal(
+          await p.evaluate(() => document.documentElement.scrollWidth),
+          width,
+          url + " overflow",
+        );
+        assert.equal(await p.getByText(/^(sign in|register)$/i).count(), 0);
+        if (url === "/") {
+          assert.equal(await p.locator("main section").count(), 18);
+          assert.equal(
+            await p
+              .locator("h1,h2")
+              .evaluateAll((items) =>
+                items.some((el) => el.textContent.trim().endsWith(".")),
+              ),
+            false,
+          );
+          assert.ok(
+            await p
+              .locator(".hero em,.chapter em")
+              .evaluateAll((nodes) =>
+                nodes.every(
+                  (el) =>
+                    getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)",
+                ),
+              ),
+          );
+          await p.locator("#privacy").evaluate((el) => el.scrollIntoView());
+          await p.waitForSelector("#privacy.scroll-reveal");
+          await p.emulateMedia({ reducedMotion: "reduce" });
+          assert.equal(
+            await p
+              .locator("#privacy")
+              .evaluate((el) => getComputedStyle(el).animationName),
+            "none",
+          );
+          await p.emulateMedia({ reducedMotion: "no-preference" });
+          await p.click('[data-topic="device"]');
+          await p.getByText(/Desktop accounted/).waitFor();
+          assert.equal(await p.locator("#breakdown div").count(), 3);
+          await p.click('[data-days="7"]');
+          assert.equal(await p.locator(".chart rect").count(), 7);
+          await p.waitForSelector("#world path");
+          await p.click("#cookie-example");
+          await p.getByText(/A returning browser could/).waitFor();
+          await p.click("#rating button:last-child");
+          await p.getByText(/You selected 5/).waitFor();
+          await p.click('[data-mode="large"]');
+          await p.waitForSelector(".reader p.large");
+          await p.locator(".faq summary").first().click();
+          assert.equal(await p.locator(".faq details[open]").count(), 1);
+          const routes = await p
+            .locator("footer a")
+            .evaluateAll((links) => [
+              ...new Set(links.map((link) => link.pathname)),
+            ]);
+          for (const route of routes) {
+            assert.ok(route.startsWith(prefix + "/"));
+            const path = route.slice(prefix.length);
+            if (["/docs/", "/demo/", "/about/", "/license.txt"].includes(path))
+              continue;
+            await p.goto(base + path);
+            assert.equal(await p.locator(".policy h1").count(), 1);
+            assert.equal(
+              await p.evaluate(() => document.documentElement.scrollWidth),
+              width,
+              path,
+            );
+          }
+        }
+        if (url === "/demo/") {
+          const buttons = p.locator(".report-info");
+          assert.equal(await buttons.count(), 21);
+          const aligned = await p
+            .locator("#reports .report-info")
+            .evaluateAll((items) =>
+              items.every((item) => {
+                const parent = item.parentElement;
+                const box = parent.getBoundingClientRect();
+                const icon = item.getBoundingClientRect();
+                const css = getComputedStyle(parent);
+                return (
+                  Math.abs(
+                    box.right - parseFloat(css.paddingRight) - icon.right,
+                  ) < 1 &&
+                  Math.abs(box.top + parseFloat(css.paddingTop) - icon.top) < 1
+                );
+              }),
+            );
+          assert.ok(
+            aligned,
+            "Report info buttons align with the top-right of each heading",
+          );
+          for (const item of await buttons.all()) {
+            await item.click();
+            assert.equal(
+              await p.innerText("#title"),
+              (await item.getAttribute("aria-label")).slice(6),
+            );
+            await p.keyboard.press("Escape");
+          }
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await p.waitForFunction(() => window.scrollY === 0);
+          await p.locator(".picker").click();
+          await p
+            .getByRole("option", { name: "Last 7 days", exact: true })
+            .click();
+          assert.equal(await p.locator(".chart rect").count(), 7);
+          await p
+            .getByRole("button", { name: "About Cookie visitors" })
+            .click();
+          await p.locator("#content a").click();
+          await p.locator("#cookie-visitors:target").waitFor();
+        }
+        console.log(width, url);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    server.kill();
+    await browser.close();
+  }
+})();

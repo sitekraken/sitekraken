@@ -1,0 +1,259 @@
+// Run from the repository root with Playwright and Chrome installed.
+// Default mode serves local JS and intercepts events. --integration uses skbench.
+const { chromium } = require("playwright");
+const { randomUUID } = require("node:crypto");
+const { readFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const http = require("node:http");
+const assert = require("node:assert/strict");
+const { setTimeout: wait } = require("node:timers/promises");
+const integration = process.argv.includes("--integration");
+const base = "http://127.0.0.1:18140";
+const credentials = {
+  email: randomUUID() + "@example.org",
+  password: randomUUID(),
+};
+let token, origin;
+async function api(path, method = "GET", body) {
+  const response = await fetch(base + "/api/" + path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  assert.ok(response.ok, path + " " + response.status);
+  return response.json();
+}
+const server = http.createServer((req, res) => {
+  const id = req.url.slice(1).split("?")[0];
+  res.setHeader("Content-Type", "text/html");
+  if (id === "finished") return res.end("Finished");
+  res.end(`<!doctype html><meta charset="utf-8">
+ <script defer src="${base}/tracker.js" data-site="${id}"></script>
+ <button data-sk-label="Buy"><span>Checkout</span></button>
+ <a id="docs" href="/docs?api_key=secret#private"><span>Docs</span></a>
+ <div data-sk-ignore><button id="ignored">Ignore</button></div>
+ <div role="link" data-sk-url="https://user:secret@example.org/go?key=secret#private" data-sk-label="Start">Start</div>
+ <button id="fake">Fake</button>
+ <input type="button" id="submit" value="secret">
+ <a data-sk-label="Next" href="/finished?token=secret">Continue</a>
+ <script>document.addEventListener("click",e=>{if(e.target.closest("#docs"))e.preventDefault()})</script>`);
+});
+async function run(browser, mode) {
+  const config = {
+    name: "Clicks " + mode,
+    origins: [origin],
+    cookies: mode !== "journey",
+    banner: mode !== "journey",
+    clicks: mode !== "off",
+    journeys: mode === "journey",
+  };
+  const id = integration ? (await api("sites/new", "PUT", config)).id : mode;
+  const page = await browser.newPage();
+  const clicks = [];
+  page.setDefaultTimeout(6000);
+  await page.route(base + "/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "POST") {
+      const events = [JSON.parse(req.postData())]
+        .flat()
+        .filter((e) => ["link", "button"].includes(e.kind));
+      clicks.push(...events);
+    }
+    if (integration) return route.continue();
+    const headers = { "Access-Control-Allow-Origin": origin };
+    if (path.startsWith("/collect/"))
+      return route.fulfill({
+        headers,
+        json: req.method() === "POST" ? {} : config,
+      });
+    if (
+      ![
+        "/tracker.js",
+        "/widgets.js",
+        "/journeys.js",
+        "/banner.js",
+        "/modal.js",
+      ].includes(path)
+    )
+      return route.abort();
+    return route.fulfill({
+      headers,
+      contentType: "application/javascript",
+      body: readFileSync("app/static" + path),
+    });
+  });
+  await page.goto(origin + "/" + id + "?token=secret");
+  const press = (label) => page.getByText(label, { exact: true }).click();
+  if (mode === "journey") {
+    await page.waitForFunction(() =>
+      Object.keys(sessionStorage).some((k) => k.endsWith("_journey")),
+    );
+    assert.equal(await page.getByText("Decline", { exact: true }).count(), 0);
+  } else {
+    await page.getByText("Decline", { exact: true }).waitFor();
+    await press("Checkout");
+    assert.equal((await page.context().cookies()).length, 0);
+    await press(mode === "decline" ? "Decline" : "Allow");
+  }
+  await press("Checkout");
+  await press("Docs");
+  await press("Start");
+  await page.click("#submit");
+  await press("Ignore");
+  await page.evaluate(() => {
+    document.querySelector("#fake").click();
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div data-sk-click="button" data-sk-url="/pay" data-sk-label="Pay">Pay</div>',
+    );
+  });
+  await press("Pay");
+  await press("Continue");
+  await page.waitForURL("**/finished?token=secret");
+  await wait(650);
+  const eligible = mode === "journey" || mode === "aggregate";
+  assert.equal(clicks.length, eligible ? 6 : 0, mode + " click count");
+  if (eligible) {
+    assert.deepEqual(
+      clicks.map((c) => [c.kind, c.target, c.destination]),
+      [
+        ["button", "Buy", ""],
+        ["link", "docs", origin + "/docs"],
+        ["link", "Start", "https://example.org/go"],
+        ["button", "submit", ""],
+        ["button", "Pay", origin + "/pay"],
+        ["link", "Next", origin + "/finished"],
+      ],
+    );
+    assert.ok(
+      clicks.every((c) => !!c.journey === (mode === "journey") && !c.visitor),
+    );
+    assert.ok(!/secret|private|api_key/.test(JSON.stringify(clicks)));
+  }
+  await page.close();
+  console.log(mode, clicks.length, "clicks");
+  return { id, clicks };
+}
+async function main() {
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  origin = "http://127.0.0.1:" + server.address().port;
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    if (integration) {
+      assert.equal(
+        execFileSync(
+          "docker",
+          ["compose", "-p", "skbench", "port", "gateway", "8080"],
+          { encoding: "utf8" },
+        ).trim(),
+        "127.0.0.1:18140",
+      );
+      token = (await api("register", "POST", credentials)).token;
+    }
+    const runs = [];
+    for (const mode of ["aggregate", "journey", "off", "decline"])
+      runs.push(await run(browser, mode));
+    if (integration) {
+      await wait(2000);
+      for (const { id, clicks } of runs) {
+        const report = await api("report/" + id);
+        assert.equal(report.clicks.length, clicks.length);
+        for (const event of clicks)
+          assert.ok(
+            report.clicks.some(
+              (r) =>
+                r.target === event.target &&
+                r.destination === event.destination &&
+                r.hits === 1 &&
+                r.kind === event.kind,
+            ),
+          );
+      }
+      const dashboard = await browser.newPage();
+      dashboard.setDefaultTimeout(5000);
+      await dashboard.goto(base);
+      await dashboard.click("#auth");
+      await dashboard.fill("[name=email]", credentials.email);
+      await dashboard.fill("[name=password]", credentials.password);
+      await dashboard.click("#content form button.black");
+      await dashboard
+        .getByRole("button", { name: "Sign out", exact: true })
+        .waitFor();
+      await dashboard
+        .locator(".clicks")
+        .getByText("https://example.org/go", { exact: true })
+        .first()
+        .waitFor();
+      assert.ok(
+        (await dashboard.locator(".clicks").innerText()).includes(
+          "https://example.org/go",
+        ),
+      );
+      console.log("Dashboard and materialized click totals verified");
+      await dashboard.click("#settings");
+      const switches = dashboard.getByRole("switch");
+      await switches.first().waitFor();
+      assert.equal(await switches.count(), 7);
+      const access = dashboard.locator('[name="accessibility"]');
+      const initial = await access.isChecked();
+      await access.press("Space");
+      assert.equal(await access.isChecked(), !initial);
+      const custom = {
+        banner_title: "Your privacy",
+        banner_message: "Your choice. <b>Plain text</b>",
+        banner_allow: "Accept",
+        banner_decline: "No thanks",
+      };
+      for (const [key, text] of Object.entries(custom)) {
+        await dashboard.fill("[name=" + key + "]", text);
+        assert.ok(
+          (await dashboard.locator(".banner-preview").innerText()).includes(
+            text,
+          ),
+        );
+      }
+      await dashboard.click(".savebar button");
+      await dashboard.getByText("Settings saved").waitFor();
+      await dashboard.reload();
+      await switches.first().waitFor();
+      assert.equal(await access.isChecked(), !initial);
+      assert.equal(
+        await dashboard.inputValue("[name=banner_title]"),
+        custom.banner_title,
+      );
+      const user = await browser.newPage({
+        viewport: { width: 390, height: 780 },
+      });
+      user.setDefaultTimeout(5000);
+      await user.goto(origin + "/" + runs[0].id);
+      await user.getByText(custom.banner_message, { exact: true }).waitFor();
+      assert.equal((await user.context().cookies()).length, 0);
+      await user.getByText(custom.banner_decline, { exact: true }).click();
+      assert.equal((await user.context().cookies()).length, 1);
+      await user.evaluate(() =>
+        window.dispatchEvent(new Event("sitekraken:consent")),
+      );
+      await user.getByText(custom.banner_allow, { exact: true }).click();
+      assert.equal((await user.context().cookies()).length, 2);
+      await dashboard.click("#defaultBanner");
+      await dashboard.click(".savebar button");
+      await dashboard.getByText("Settings saved").waitFor();
+      assert.equal((await api("sites"))[runs[0].id].banner_message, "");
+      console.log(
+        "Cookie banner preview, saved plain text, both choices and reset verified",
+      );
+    }
+  } finally {
+    await browser.close();
+  }
+}
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => server.close());

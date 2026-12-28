@@ -1,0 +1,121 @@
+name: sitekraken-fast
+x-app: &app
+  build: .
+  environment: &credentials
+    KV_PASSWORD: ${KV_PASSWORD:?}
+    DB_PASSWORD: ${DB_PASSWORD:?}
+    PG_PASSWORD: ${PG_PASSWORD:?}
+  networks: [private]
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+x-valkey: &kv
+  image: valkey/valkey:8-alpine
+  networks: [private]
+  environment:
+    REDISCLI_AUTH: ${KV_PASSWORD:?}
+  healthcheck:
+    test: ["CMD-SHELL", "valkey-cli ping | grep PONG"]
+    interval: 3s
+    retries: 20
+services:
+  preview:
+    profiles: [preview]
+    build: .
+    command: ["python", "-m", "http.server", "8080", "--directory", "/preview"]
+    ports: ["127.0.0.1:8141:8080"]
+    volumes: ["./index.html:/preview/index.html:ro"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  db:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: kraken
+      CLICKHOUSE_PASSWORD: ${DB_PASSWORD:?}
+    volumes: [events:/var/lib/clickhouse]
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user kraken --password \"$$CLICKHOUSE_PASSWORD\" -q 'SELECT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  postgres:
+    image: postgres:17-alpine
+    networks: [private]
+    volumes: [sites:/var/lib/postgresql/data]
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?}
+      POSTGRES_USER: kraken
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kraken"]
+      interval: 3s
+      retries: 20
+  queue:
+    <<: *kv
+    command: ["valkey-server","--requirepass","${KV_PASSWORD:?}","--appendonly","yes","--appendfsync","everysec","--save","","--maxmemory","512mb","--maxmemory-policy","noeviction"]
+    volumes: [stream:/data]
+  state:
+    <<: *kv
+    command: ["valkey-server","--requirepass","${KV_PASSWORD:?}","--save","","--maxmemory","256mb","--maxmemory-policy","noeviction"]
+    tmpfs: [/data]
+  migrate:
+    <<: *app
+    command: ["python","-B","-m","app.migrate"]
+    depends_on:
+      db: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      queue: {condition: service_healthy}
+      state: {condition: service_healthy}
+  api:
+    <<: *app
+    environment:
+      <<: *credentials
+      MCP_BACKEND_SECRET: ${MCP_BACKEND_SECRET:?}
+      QUEUE_CAPACITY: ${QUEUE_CAPACITY:-200000}
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 12
+  mcp:
+    <<: *app
+    command: ["uvicorn","app.integrations:app","--host","0.0.0.0","--port","8001","--no-access-log"]
+    environment:
+      MCP_BACKEND_SECRET: ${MCP_BACKEND_SECRET:?}
+      MCP_TOKEN: ${MCP_TOKEN:?}
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+  worker:
+    <<: *app
+    command: ["python","-B","-m","app.worker"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      KV_PASSWORD: ${KV_PASSWORD:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      BATCH_SIZE: ${BATCH_SIZE:-10000}
+      FLUSH_SECONDS: ${FLUSH_SECONDS:-1}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  gateway:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:${SITE_PORT:-8140}:8080"]
+    networks: [private, default]
+    volumes: ["./nginx.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on:
+      api: {condition: service_healthy}
+networks:
+  private:
+    internal: true
+volumes:
+  sites:
+  stream:
+  events:

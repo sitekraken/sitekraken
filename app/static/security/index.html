@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Security · SiteKraken</title>
+    <meta
+      name="description"
+      content="Practical safeguards for a self-hosted installation."
+    />
+    <link rel="icon" href="/logos/kraken-small.svg" />
+    <link rel="stylesheet" href="/public.css" />
+    <link rel="stylesheet" href="/about/tour.css" />
+  </head>
+  <body class="tour">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <nav aria-label="Main">
+        <a class="lock" href="/about/"
+          ><img src="/logos/kraken-small.svg" alt="" width="35" />SiteKraken</a
+        >
+        <a class="desktop" href="/about/#analytics">Features</a
+        ><a class="desktop" href="/docs/#hosting">Self-hosting</a
+        ><a href="/docs/">Docs</a
+        ><a class="primary" href="/demo/">Try demo ↗</a>
+      </nav>
+    </header>
+    <main id="main">
+      <div class="policy">
+        <a href="/about/">← SiteKraken</a>
+        <h1>Security</h1>
+        <p>Practical safeguards for a self-hosted installation.</p>
+        <h2>Separate the public site</h2>
+        <p>
+          Publish only the static export for marketing. Keep the admin console
+          and registration behind your access controls. Expose only the
+          <a href="/docs/#hosting">required tracker endpoints</a> over HTTPS.
+        </p>
+        <h2>Protect access</h2>
+        <p>
+          Use exact origins, give team members the permissions they need and
+          revoke unused invitations. Origin checks help limit browser requests.
+          They cannot authenticate the sender of an event.
+        </p>
+        <h2>Keep credentials private</h2>
+        <p>
+          Store database passwords, session tokens and MCP credentials outside
+          public files. Every holder of the installation MCP token can access
+          aggregate reports for every MCP-enabled site. Rotate exposed secrets
+          and review the enabled sites.
+        </p>
+        <h2>Maintenance and incidents</h2>
+        <p>
+          Keep dependencies updated, test backup restoration and monitor
+          rejected events. Report suspected issues privately to the operator of
+          the affected installation. Include the version and affected feature.
+          Omit credentials and visitor data.
+        </p>
+      </div>
+    </main>
+    <footer>
+      <div class="links">
+        <a class="lock" href="/about/"
+          ><img src="/logos/kraken-small.svg" width="32" alt="" />SiteKraken</a
+        >
+        <div>
+          <b>Product</b><a href="/demo/">Interactive demo</a
+          ><a href="/docs/">Documentation</a
+          ><a href="/docs/#hosting">Self-hosting</a>
+        </div>
+        <div>
+          <b>Resources</b><a href="/support/">Support</a
+          ><a href="/security/">Security</a
+          ><a href="/accessibility/">Accessibility</a>
+        </div>
+        <div>
+          <b>Policies</b><a href="/privacy/">Privacy and cookies</a
+          ><a href="/disclaimer/">Disclaimer</a
+          ><a href="/license.txt">MIT license</a>
+        </div>
+      </div>
+      <p>
+        Examples use simulated data. Site operators manage their own
+        infrastructure, privacy settings and visitor notices.
+        <a href="/disclaimer/">Read the full disclaimer.</a>
+      </p>
+    </footer>
+  </body>
+</html>

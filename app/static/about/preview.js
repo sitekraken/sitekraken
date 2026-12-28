@@ -1,0 +1,171 @@
+import { sample, chart, world } from "../charts.js";
+const $ = (selector) => document.querySelector(selector);
+const jump = $(".jump");
+const anchors = Array.from(jump.querySelectorAll("a"));
+let current;
+function highlight() {
+  const active =
+    anchors.findLast(
+      (a) => $(a.hash).getBoundingClientRect().top <= innerHeight * 0.35,
+    ) || anchors[0];
+  if (active === current) return;
+  current?.removeAttribute("aria-current");
+  current = active;
+  active.setAttribute("aria-current", "location");
+  jump.scrollLeft =
+    active.offsetLeft - (jump.clientWidth - active.clientWidth) / 2;
+}
+highlight();
+window.addEventListener("scroll", highlight, { passive: true });
+window.addEventListener("resize", highlight);
+// Animate once on entry. Content stays visible without motion or scripting.
+if (
+  "IntersectionObserver" in window &&
+  !matchMedia("(prefers-reduced-motion: reduce)").matches
+) {
+  const reveal = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("scroll-reveal");
+      reveal.unobserve(entry.target);
+    }
+  });
+  for (const block of document.querySelectorAll(
+    "main section:not(.hero), .chapter, .providers",
+  )) {
+    if (block.getBoundingClientRect().top >= innerHeight) reveal.observe(block);
+  }
+}
+let data, days;
+function draw() {
+  $("#graph").innerHTML = chart(data, days, $("#graph").clientWidth);
+}
+function show(n) {
+  days = n;
+  data = sample(n);
+  const { views, visitors, pages, countries } = data.total[0];
+  $("#totals").replaceChildren();
+  for (const [title, value] of Object.entries({
+    "Page views": views,
+    "Cookie visitors": visitors,
+    "Distinct pages": pages,
+    Countries: countries,
+  })) {
+    const item = document.createElement("div");
+    item.innerHTML = title + "<b>" + value.toLocaleString("en-US") + "</b>";
+    $("#totals").append(item);
+  }
+  for (const button of document.querySelectorAll("[data-days]"))
+    button.setAttribute("aria-pressed", Number(button.dataset.days) === n);
+  draw();
+}
+show(30);
+for (const button of document.querySelectorAll("[data-days]"))
+  button.onclick = () => show(Number(button.dataset.days));
+new ResizeObserver(draw).observe($("#graph"));
+for (const { n } of data.heat) {
+  const cell = document.createElement("i");
+  cell.style.opacity = 0.07 + (0.9 * n) / 90;
+  $("#heat").append(cell);
+}
+const counts = new Map(data.country.map(({ label, n }) => [label, n]));
+for (const [code, path] of world) {
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  shape.setAttribute("d", path);
+  shape.setAttribute("fill", "#00654e");
+  shape.setAttribute(
+    "opacity",
+    counts.has(code)
+      ? 0.34 + 0.66 * Math.sqrt(counts.get(code) / data.country[0].n)
+      : 0.14,
+  );
+  shape.setAttribute("stroke", "#ddf7ed");
+  $("#world").append(shape);
+}
+$("#cookie-example").onchange = (e) =>
+  ($("#cookie-state").textContent = e.target.checked
+    ? "A returning browser could be recognized after consent. This preview stores nothing."
+    : "Cookie-free page views. This preview stores nothing.");
+const ratings = document.querySelectorAll("#rating button");
+for (const button of ratings) {
+  button.setAttribute("aria-pressed", "false");
+  button.onclick = () => {
+    for (const item of ratings)
+      item.setAttribute("aria-pressed", item === button);
+    $("#rating-note").textContent =
+      "You selected " + button.textContent + " out of 5. Nothing was sent.";
+  };
+}
+for (const button of document.querySelectorAll("[data-mode]")) {
+  button.onclick = () =>
+    button.setAttribute(
+      "aria-pressed",
+      $(".reader p").classList.toggle(button.dataset.mode),
+    );
+}
+
+const topics = {
+  path: [
+    "Which pages got the most views?",
+    "The home page led with 38% of views. Pricing came next at 24%.",
+  ],
+  ref: [
+    "Where did traffic come from?",
+    "Direct accounted for 43% of views. Google was the largest named referrer at 32%.",
+  ],
+  device: [
+    "Which device size was most common?",
+    "Desktop accounted for 61% of views. Mobile and tablet widths made up the remaining 39%.",
+  ],
+};
+const chat = $(".conversation");
+const example = sample(30);
+function ask(key) {
+  const [question, answer] = topics[key];
+  $("#question").textContent = question;
+  $("#insight").textContent = answer;
+  $("#breakdown").replaceChildren();
+  const rows = example[key].slice(0, 3);
+  for (const row of rows) {
+    const bar = document.createElement("div");
+    const count = document.createElement("b");
+    count.textContent = row.n.toLocaleString("en-US");
+    bar.append(row.label, count);
+    bar.style.setProperty("--width", (row.n / rows[0].n) * 100 + "%");
+    $("#breakdown").append(bar);
+  }
+  for (const button of document.querySelectorAll("[data-topic]"))
+    button.setAttribute("aria-pressed", button.dataset.topic === key);
+}
+function play() {
+  chat.classList.remove("play");
+  void chat.offsetWidth;
+  chat.classList.add("play");
+}
+ask("path");
+const observer = new IntersectionObserver(
+  (entries) => {
+    if (entries[0].isIntersecting) {
+      play();
+      observer.disconnect();
+    }
+  },
+  { threshold: 0.4 },
+);
+observer.observe(chat);
+for (const button of document.querySelectorAll("[data-topic]")) {
+  button.onclick = () => {
+    observer.disconnect();
+    ask(button.dataset.topic);
+    play();
+  };
+}
+$("#copy-prompt").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("#prompt-text").textContent.trim());
+    $("#copy-status").textContent = "Copied";
+  } catch {
+    $("#copy-status").textContent =
+      "Select the prompt above and copy it manually.";
+  }
+};

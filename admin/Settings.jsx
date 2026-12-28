@@ -1,0 +1,235 @@
+import React, { useLayoutEffect, useRef } from "react";
+import { api } from "./api.js";
+import { bindValidation, showFailure, toast } from "../app/static/forms.js";
+import { websiteWizard } from "../app/static/wizard.js";
+import { editor, bindBanner } from "../app/static/banner-editor.js";
+import { appearance, bindAppearance } from "../app/static/appearance.js";
+import { enhance } from "../app/static/select.js";
+
+const defaults = {
+  name: "",
+  origins: [],
+  label: "Feedback",
+  prompt: "How was your experience?",
+  brand: "SiteKraken",
+  accessibility_brand: "SiteKraken",
+  clicks: true,
+};
+const toggles = [
+  "cookies",
+  "banner",
+  "clicks",
+  "journeys",
+  "accessibility",
+  "feedback",
+  "mcp",
+];
+const sections = {
+  general: "General",
+  privacy: "Privacy",
+  banner: "Cookie banner",
+  accessibility: "Accessibility",
+  feedback: "Feedback",
+  connection: "MCP connection",
+};
+
+export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
+  const config = useRef(initial).current;
+  const create = id === "new";
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const form = ref.current;
+    form.querySelectorAll("select").forEach(enhance);
+    bindAppearance(form);
+    bindBanner(form);
+    bindValidation(form, form.querySelector("#status"));
+    if (create) websiteWizard(form);
+  }, [create]);
+  async function save(e) {
+    e.preventDefault();
+    const form = ref.current,
+      btn = form.querySelector(".savebar button.black");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const values = new FormData(form),
+        body = Object.fromEntries(values);
+      body.rating_scale = Number(body.rating_scale);
+      for (const name of toggles) body[name] = values.has(name);
+      body.origins = body.origins.split(/\s+/).filter(Boolean);
+      const result = await api("sites/" + id, "PUT", body);
+      if (create) {
+        sessionStorage.setItem("sk-site", result.id);
+        location.assign("/?install=1");
+      } else {
+        onSave({ ...body, role: "admin" });
+        toast("Settings saved");
+      }
+    } catch (error) {
+      showFailure(error, form, form.querySelector("#status"));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  const toggle = (name, label) => (
+    <label className="toggle">
+      {label}
+      <input
+        type="checkbox"
+        role="switch"
+        name={name}
+        defaultChecked={config[name] ?? name === "clicks"}
+      />
+    </label>
+  );
+  const field = (name, label, max) => (
+    <label>
+      {label}
+      <input
+        name={name}
+        maxLength={max}
+        defaultValue={config[name]}
+        required={!name.endsWith("brand")}
+      />
+    </label>
+  );
+  const side = (name, prefix, fallback) => (
+    <label>
+      {prefix ? "Button position" : "Screen edge"}
+      <select name={name} defaultValue={config[name] || fallback}>
+        <option value="left">{prefix}Left</option>
+        <option value="right">{prefix}Right</option>
+      </select>
+    </label>
+  );
+  return (
+    <main className="wrap">
+      <div className="page-intro">
+        <a href="/">← Overview</a>
+        <h1>{create ? "Add website" : "Site settings"}</h1>
+      </div>
+      <div className="workspace">
+        <nav>
+          {!create && (
+            <>
+              {Object.entries(sections).map(([key, label]) => (
+                <a key={key} href={"#" + key}>
+                  {label}
+                </a>
+              ))}
+              <button id="members" onClick={onTeam}>
+                Manage team
+              </button>
+            </>
+          )}
+        </nav>
+        <div id="siteForm">
+          <form ref={ref} onSubmit={save}>
+            <article id="general">
+              <h2>General</h2>
+              {field("name", "Website name", 80)}
+              <label>
+                Allowed origins · one per line
+                <textarea
+                  name="origins"
+                  rows="3"
+                  placeholder="https://example.com"
+                  defaultValue={config.origins.join("\n")}
+                />
+              </label>
+              <p>Include scheme and port. Leave blank to block all tracking.</p>
+            </article>
+            <article id="privacy">
+              <h2>Privacy</h2>
+              {toggle("cookies", "Recognize visitors with a 90-day cookie")}
+              {toggle("banner", "Ask before setting cookies")}
+              <p>
+                With cookies on and the banner off, tracking cookies start
+                immediately. Page views can be recorded before consent.
+              </p>
+              {toggle("clicks", "Track link and button clicks")}
+              <p>
+                Label controls with data-sk-label. Exclude sensitive areas with
+                data-sk-ignore. Target URLs omit query strings and fragments.
+              </p>
+              {toggle("journeys", "Track visitor journeys")}
+              <p>
+                Link pages, clicks, sections and scroll depth in one tab. If you
+                use an external consent manager, load the tracker after
+                approval.
+              </p>
+            </article>
+            <article id="banner">
+              <h2>Cookie banner</h2>
+              <div dangerouslySetInnerHTML={{ __html: editor(config) }} />
+            </article>
+            <article id="accessibility">
+              <h2>Accessibility</h2>
+              {toggle("accessibility", "Accessibility controls")}
+              <p>
+                Count opens, changes and options active at close without visitor
+                IDs.
+              </p>
+              {side("accessibility_side", "Bottom ", "left")}
+              {field(
+                "accessibility_brand",
+                "Accessibility brand · blank to hide",
+                50,
+              )}
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: appearance(config, "accessibility"),
+                }}
+              />
+            </article>
+            <article id="feedback">
+              <h2>Feedback</h2>
+              {toggle("feedback", "Show feedback widget")}
+              {field("label", "Button label", 32)}
+              {field("prompt", "Question", 120)}
+              {field("brand", "Brand · blank to hide", 50)}
+              <label>
+                Rating scale
+                <select
+                  name="rating_scale"
+                  defaultValue={config.rating_scale ?? 5}
+                >
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <option key={i} value={i + 2}>
+                      1 to {i + 2}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>Earlier feedback keeps its original scale.</p>
+              {side("side", "", "right")}
+              <div
+                dangerouslySetInnerHTML={{
+                  __html: appearance(config, "feedback"),
+                }}
+              />
+              <p>
+                Track opens, rating clicks, send attempts and successful
+                submissions.
+              </p>
+            </article>
+            <article id="connection">
+              <h2>MCP connection</h2>
+              {toggle("mcp", "Allow read-only MCP access")}
+              <p>Bearer token required at {location.origin}/bridge/mcp</p>
+              <p>
+                Enabling this grants the server’s shared MCP token access to
+                aggregate reports for this site.
+              </p>
+            </article>
+            <div className="savebar">
+              <span role="status" id="status" />
+              <a href="/">Cancel</a>
+              <button className="black">Save settings</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  );
+}

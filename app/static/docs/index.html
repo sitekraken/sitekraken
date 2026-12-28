@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Documentation · SiteKraken</title>
+    <link rel="stylesheet" href="/public.css" />
+    <link rel="icon" href="/logos/kraken-small.svg" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="lock" href="/about/"
+          ><img src="/logos/kraken-small.svg" width="35" alt="" />SiteKraken</a
+        ><a href="/docs/">Docs</a
+        ><a class="primary" href="/demo/">Live demo ↗</a>
+      </nav>
+    </header>
+    <main class="guide">
+      <aside aria-label="Documentation sections">
+        <b>Documentation</b> <a href="#start">Quick start</a
+        ><a href="#install">Install the tracker</a
+        ><a href="#privacy">Cookies and privacy</a
+        ><a href="#events">Clicks and journeys</a><a href="#widgets">Widgets</a
+        ><a href="#team">Team and MCP</a><a href="#ai-setup">AI assistants</a
+        ><a href="#reports">Report reference</a
+        ><a href="#hosting">Self-hosting</a><a href="#help">Troubleshooting</a>
+      </aside>
+      <div>
+        <h1 id="start">Quick start</h1>
+        <p>
+          Explore the <a href="/demo/">sample dashboard</a> without an account.
+          To track your own site, run SiteKraken on your server.
+        </p>
+        <p>
+          From a fresh copy of the project, with Docker Compose and OpenSSL
+          installed, run these commands. Skip setup if you already have an .env
+          file.
+        </p>
+        <pre>
+sh setup.sh
+docker compose up -d --build
+docker compose ps</pre>
+        <p>
+          Open <code>http://127.0.0.1:8140</code> on the Docker host. Register
+          with an email and a password of at least 12 characters. Choose
+          <b>Add website</b>.
+        </p>
+        <h2 id="install">Install the tracker</h2>
+        <ol>
+          <li>
+            Enter your site name and one exact allowed origin per line, such as
+            <code>https://example.org</code>. Add www and local development
+            origins separately. Omit paths and trailing slashes.
+          </li>
+          <li>
+            Select Continue, review privacy and optional modules or skip to
+            review. Choose Create website, then paste the generated tag once
+            into the head of every page.
+          </li>
+          <li>
+            Open an allowed page. Check Live viewers, then refresh the dashboard
+            after processing.
+          </li>
+        </ol>
+        <pre>
+&lt;script defer src="https://analytics.example.org/tracker.js"
+        data-site="YOUR_SITE_ID"&gt;&lt;/script&gt;</pre>
+        <p>
+          For production, use your public HTTPS tracker address. Restrict
+          console access and registration, protect secrets and configure backups
+          before exposing your server. The static demo cannot collect events.
+        </p>
+        <h2 id="privacy">Cookies and privacy</h2>
+        <p>
+          Cookie recognition and journeys start off. In
+          <b>Settings → Privacy</b>, enable recognition and the banner together
+          to wait for a choice before setting cookies. Allow creates a visitor
+          ID. Decline remembers the choice and removes the ID. Cookies last 90
+          days. Customize the copy under <b>Cookie banner</b>.
+        </p>
+        <p>
+          Page views and live presence can begin before a choice. With cookies
+          enabled and the banner off, recognition begins immediately. For an
+          external consent manager, disable the built-in banner and load the
+          script only after the required permission. On withdrawal, clear stored
+          IDs and reload without the tracker. This also withholds bundled
+          widgets.
+        </p>
+        <p>
+          To reopen the built-in banner from a privacy link, run this after the
+          tracker loads.
+        </p>
+        <pre>window.dispatchEvent(new Event("sitekraken:consent"))</pre>
+        <h2 id="events">Clicks and journeys</h2>
+        <p>
+          Links and buttons are tracked by default. Use a descriptive label for
+          each control and supply a destination for JavaScript navigation. Add
+          <code>data-sk-ignore</code> to exclude a control or group from click
+          tracking. Keep sensitive details out of paths, IDs and labels.
+        </p>
+        <pre>
+&lt;section data-sk-section="Pricing"&gt;
+  &lt;a href="/plans" data-sk-label="Compare plans"&gt;Plans&lt;/a&gt;
+&lt;/section&gt;</pre>
+        <p>
+          Enable <b>Track visitor journeys</b> for tab-level sequences, sections
+          and scroll depth. It uses session storage without an extra prompt.
+          With cookie recognition and the banner both on, clicks and journeys
+          wait for Allow.
+        </p>
+        <p>
+          Single-page apps should fire this once after each route change,
+          skipping the initial load.
+        </p>
+        <pre>window.dispatchEvent(new Event("sitekraken:view"))</pre>
+        <h2 id="widgets">Widgets</h2>
+        <p>
+          Enable Accessibility or Feedback in Settings. Choose a side, button
+          color and icon. Leave branding empty to hide it. Feedback defaults to
+          five points. Pick a maximum from 2 to 10 and save. Reload the tracked
+          page to see changes.
+        </p>
+        <h2 id="team">Team and MCP</h2>
+        <p>
+          In Team, create a private invitation for a matching email. Admins can
+          change site settings and invite others. Viewers can read reports.
+          Links work once and expire after seven days.
+        </p>
+        <p>
+          Enable MCP only for sites you want to share with all holders of the
+          installation token. Configure Streamable HTTP at
+          <code>/bridge/mcp</code> on your server with
+          <code>Authorization: Bearer &lt;MCP_TOKEN&gt;</code> from .env. Keep
+          it private. The tools expose aggregate reports and site names.
+        </p>
+        <h2 id="ai-setup">Connect an AI assistant</h2>
+        <p>
+          Use an MCP client that supports Streamable HTTP and a bearer token.
+          You ask questions inside your assistant. SiteKraken does not need your
+          AI provider’s API key.
+        </p>
+        <ol>
+          <li>
+            As a site admin, open <b>Settings → MCP connection</b>, enable
+            read-only access and save. The installation token can read every
+            enabled site. Only give it to trusted operators.
+          </li>
+          <li>
+            On the client machine, store the server’s
+            <code>MCP_TOKEN</code> value in the assistant’s secret store or a
+            protected environment variable named
+            <code>SITEKRAKEN_MCP_TOKEN</code>. Keep it out of chat and source
+            control.
+          </li>
+          <li>
+            Add a server named <code>sitekraken</code>. For a client on the
+            Docker host, use <code>http://127.0.0.1:8140/bridge/mcp</code>. For
+            a remote client, use a protected HTTPS endpoint it can reach. A
+            hosted assistant cannot reach your computer through its own
+            localhost.
+          </li>
+          <li>
+            Set bearer authentication using that secret. If your client only
+            accepts OAuth, this token setup won’t work directly. Review your
+            provider’s data handling before sharing results.
+          </li>
+        </ol>
+        <h3>Example for Codex</h3>
+        <p>
+          Set the environment variable before launching the client and add this
+          entry to your user configuration in <code>~/.codex/config.toml</code>.
+        </p>
+        <pre>
+[mcp_servers.sitekraken]
+url = "http://127.0.0.1:8140/bridge/mcp"
+bearer_token_env_var = "SITEKRAKEN_MCP_TOKEN"</pre>
+        <p>
+          Reconnect and check the tool list. For other clients, see the
+          <a href="https://developers.openai.com/codex/mcp/">Codex MCP guide</a>
+          or
+          <a href="https://code.claude.com/docs/en/mcp">Claude Code MCP guide</a
+          >.
+        </p>
+        <h3>Ask a question</h3>
+        <p>
+          Start with “List the sites available through SiteKraken.” Then try
+          “For Acme Corp, compare the last two complete weeks of page views.
+          Include totals and flag gaps.” Replace Acme Corp with your site name.
+        </p>
+        <p>
+          <code>websites</code> lists enabled sites.
+          <code>analytics</code> reads aggregate reports for 1–90 days,
+          including paths and referrer hostnames.
+          <code>traffic_history</code> reads up to 24 months of daily totals.
+          Verify generated answers against the dashboard. These tools cannot
+          edit your installation.
+        </p>
+        <h3 id="customize">Customize the code</h3>
+        <p>
+          Work on a separate branch with your coding assistant. Point it at
+          <code>admin/Reports.jsx</code> and <code>app/static/charts.js</code>.
+          Try the <a href="/about/#ai">weekly report prompt</a>. Review the
+          diff, including tests and dependencies. Build locally and verify the
+          result on a test installation before deployment.
+        </p>
+        <pre>
+npm ci
+npm run build
+docker compose up -d --build</pre>
+        <h2 id="reports">Report reference</h2>
+        <p>
+          In the admin dashboard, click the Overview heading to switch between
+          Overview, Feedback, Consent, Accessibility, Journeys and Traffic
+          history. Select 7, 30 or 90 days for detailed reports. Reports use UTC
+          and include today. Click the information icon beside a report for its
+          definition. Some reports appear only when the relevant module has
+          data.
+        </p>
+        <p>
+          Traffic history retains only daily page-view counts by website for 24
+          months. Expand a month for its daily breakdown. Older detail that
+          already expired cannot be reconstructed. Consent counts start when the
+          updated built-in banner records choices.
+        </p>
+        <div id="glossary"></div>
+        <h2 id="hosting">Hosting options</h2>
+        <p>
+          Use a static site for the public product tour. Use Docker Compose or
+          private Render services for real tracking. Give each a separate
+          hostname.
+        </p>
+        <h3>Render Static Site</h3>
+        <ol>
+          <li>
+            Connect the project repository to a new
+            <a href="https://render.com/docs/static-sites">Render Static Site</a
+            >. Leave the root directory at the repository root.
+          </li>
+          <li>
+            Set the build command to
+            <code>python3 scripts/export_public.py</code> and the publish
+            directory to <code>public-site</code>. No environment variables are
+            needed.
+          </li>
+          <li>
+            Deploy and open <code>/demo/</code> and <code>/docs/</code>. For an
+            existing marketing site, point a subdomain at this deployment and
+            link to its demo.
+          </li>
+        </ol>
+        <h3>Cloudflare Pages</h3>
+        <p>
+          Run the same export command locally. Create a
+          <a
+            href="https://developers.cloudflare.com/pages/get-started/direct-upload/"
+            >Direct Upload</a
+          >
+          project and upload <code>sitekraken-public.zip</code>. Serve the
+          contents at the domain root. The package contains only public files
+          and simulated reports.
+        </p>
+        <h3>DigitalOcean or Hetzner with Docker Compose</h3>
+        <ol>
+          <li>
+            Create an Ubuntu server on
+            <a
+              href="https://docs.digitalocean.com/products/droplets/getting-started/quickstart/"
+              >DigitalOcean</a
+            >
+            or
+            <a
+              href="https://docs.hetzner.com/cloud/servers/getting-started/creating-a-server/"
+              >Hetzner Cloud</a
+            >. Use an SSH key and restrict SSH to trusted sources.
+          </li>
+          <li>
+            Install
+            <a href="https://docs.docker.com/engine/install/ubuntu/"
+              >Docker Engine and the Compose plugin</a
+            >, OpenSSL and Git. Copy the project onto the server and run Quick
+            start there. Keep the generated .env private and back it up
+            securely.
+          </li>
+          <li>
+            From your computer, forward the console for initial setup. Replace
+            USER and HOST below. Visit <code>http://127.0.0.1:8140</code> while
+            the tunnel is open.
+          </li>
+        </ol>
+        <pre>ssh -N -L 8140:127.0.0.1:8140 USER@HOST</pre>
+        <p>
+          For public tracking, point a DNS record at the server. Route HTTPS
+          through a reverse proxy to <code>127.0.0.1:8140</code> using the
+          public path list below. Replace the local origin in the install tag
+          with your public HTTPS origin. Keep the console behind the tunnel.
+          Back up the sites, events and stream volumes and verify recovery.
+        </p>
+        <h3>Render for the full application</h3>
+        <p>
+          This is a multi-service deployment. Budget for
+          <a href="https://render.com/docs/disks">persistent disks</a> and
+          compute. Put the services in one workspace and region on the
+          <a href="https://render.com/docs/private-network"
+            >Render private network</a
+          >. Use the internal hostnames without ports.
+        </p>
+        <ol>
+          <li>
+            Run <code>sh setup.sh</code> locally once in a fresh checkout. Store
+            the generated values as secrets on the relevant services. Never
+            commit .env.
+          </li>
+          <li>
+            Create private Docker services using the images in compose.yaml. For
+            PostgreSQL 17 set POSTGRES_USER to kraken and POSTGRES_PASSWORD to
+            the PG_PASSWORD value. Mount a disk at
+            <code>/var/lib/postgresql/data</code>. For ClickHouse 25.8 set
+            CLICKHOUSE_USER to kraken and CLICKHOUSE_PASSWORD to the DB_PASSWORD
+            value. Mount a disk at <code>/var/lib/clickhouse</code>.
+          </li>
+          <li>
+            Create two private Valkey 8 services. Use the queue and state
+            commands in compose.yaml, replacing Compose variable references with
+            the service secret via a shell entrypoint. Require KV_PASSWORD on
+            both. Mount a disk at <code>/data</code> for the append-only queue.
+            State is temporary.
+          </li>
+          <li>
+            Create a private API service from the repository Dockerfile. Set
+            DB_HOST, PG_HOST, QUEUE_HOST and STATE_HOST to the corresponding
+            private hosts. Add DB_PASSWORD, PG_PASSWORD, KV_PASSWORD and
+            MCP_BACKEND_SECRET. Use <code>python -B -m app.migrate</code> as the
+            <a href="https://render.com/docs/deploys">pre-deploy command</a>
+            before starting the API on port 8000. Wait for
+            <code>/health</code> to return ready.
+          </li>
+          <li>
+            Create a
+            <a href="https://render.com/docs/background-workers"
+              >background worker</a
+            >
+            from the same Dockerfile. Supply the database and Valkey hosts and
+            passwords. Override the Docker command with
+            <code>python -B -m app.worker</code>. Start after migration.
+          </li>
+          <li>
+            Use a web service as an HTTPS reverse proxy to the private API on
+            port 8000. Configure the upstream with Render’s internal hostname.
+            The Compose Nginx file uses Docker-specific DNS. Use an
+            authenticated private route for console access.
+          </li>
+          <li>
+            Optional MCP runs privately from the same image using the mcp
+            command in compose.yaml. Set API_HOST, MCP_TOKEN and
+            MCP_BACKEND_SECRET. Route trusted clients through a protected
+            gateway that rewrites /bridge/mcp to /mcp.
+          </li>
+        </ol>
+        <h3>Public tracking paths</h3>
+        <p>
+          Allow only the following files and path prefixes through the tracker
+          proxy. Keep all other routes private, especially registration, the
+          API, MCP and internal reports. Forward the browser Origin and request
+          body unchanged. Check an allowed page and verify that the public host
+          denies <code>/api/sites</code> and <code>/internal/reports</code>.
+        </p>
+        <pre>
+/tracker.js
+/widgets.js
+/banner.js
+/modal.js
+/journeys.js
+/collect/*
+/icons/*</pre>
+        <h2 id="help">Troubleshooting</h2>
+        <p>
+          <b>No views?</b> Match the exact origin, including scheme and port.
+          Localhost and 127.0.0.1 differ. Use a web server instead of opening a
+          file. Check browser blocking, Global Privacy Control and Do Not Track.
+        </p>
+        <p>
+          <b>Counts delayed?</b> A 202 response means queued. Allow time for
+          workers and the report cache, then refresh. Check the worker logs if
+          totals stay flat.
+        </p>
+        <pre>docker compose logs --tail 50 worker</pre>
+        <a href="#start">Back to top ↑</a>
+      </div>
+    </main>
+    <script type="module" src="/docs/guide.js"></script>
+  </body>
+</html>

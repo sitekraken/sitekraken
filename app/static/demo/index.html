@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Acme Corp · SiteKraken demo</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/demo/demo.js"></script>
+    <link rel="icon" href="/logos/kraken-small.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <a href="/about/" class="home"
+          ><strong
+            ><img
+              width="35"
+              src="/logos/kraken-small.svg"
+              alt=""
+            />SiteKraken</strong
+          ></a
+        >
+        <div class="spacer"></div>
+        <a href="/docs/">Docs</a
+        ><a class="demo-link" href="/about/">About SiteKraken</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="row demo-note">
+        <span><b>Acme Corp</b> · Sample data</span
+        ><small id="badge" class="live">18 live viewers</small>
+      </div>
+      <div class="row heading">
+        <h1>Overview</h1>
+        <div class="spacer"></div>
+        <label class="range"
+          ><img src="/calendar-days.svg" alt="" /><select
+            aria-label="Date range"
+            id="days"
+          >
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select></label
+        >
+      </div>
+      <div id="reports"></div>
+      <footer>
+        Sample dashboard · All times UTC ·
+        <a href="/docs/#reports">Report guide</a>
+      </footer>
+    </main>
+    <dialog aria-labelledby="title">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button id="close" aria-label="Close">
+          <img src="/x.svg" alt="" />
+        </button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  </body>
+</html>

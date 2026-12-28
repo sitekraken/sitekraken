@@ -1,0 +1,13 @@
+.env
+node_modules
+__pycache__
+.ruff_cache/
+public-site/
+sitekraken-public.zip
+.env.*
+!.env.example
+.DS_Store
+*.zip
+/kraken-marks.png
+/logo-options.png
+/logo-studies/

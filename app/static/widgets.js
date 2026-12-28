@@ -1,0 +1,507 @@
+import { present } from "./modal.js";
+import { bannerCopy } from "./banner.js";
+const css = `
+:host{all:initial;position:relative;z-index:2147483646;font:15px/1.45 system-ui,sans-serif;color:#151a24}
+*{box-sizing:border-box}
+button,textarea{font:inherit;color:inherit;border:1px solid #d7dde5;background:white;border-radius:12px;padding:11px;cursor:pointer}
+button{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:550}
+button:hover{box-shadow:inset 0 0 0 2px currentColor}
+:focus-visible{outline:3px solid #2469f0;outline-offset:3px}
+svg,img{width:23px;height:23px;flex:none}
+nav,section,.tab,.guide{position:fixed}
+nav{bottom:18px;display:flex;gap:10px;align-items:center}
+.trigger,.primary,header{background:var(--accent);color:var(--ink);border:0}
+.trigger,section,dialog{box-shadow:0 6px 32px #12192729}
+.access{border-radius:50%;height:58px;width:58px;border:2px solid white}
+.access :is(svg,img){width:34px;height:34px}
+.tab{top:50%;transform:translateY(-50%);writing-mode:vertical-rl;max-height:65vh;padding:18px 11px;letter-spacing:.35px}
+.tab span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.right{right:0;border-radius:12px 0 0 12px}
+.left{left:0;border-radius:0 12px 12px 0}
+.left span{transform:rotate(180deg)}
+section,dialog{background:white;color:#161b26;width:min(430px,94vw);border-radius:21px;border:0;padding:0;font:inherit;max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+section{width:100%;bottom:0;inset-inline:0;border-radius:0;border-top:1px solid #ddd;padding:20px max(4vw,16px) calc(20px + env(safe-area-inset-bottom));max-height:68dvh;z-index:2}
+section:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+section>div:first-child{flex:1 1 450px}
+section p{margin:5px 0;white-space:pre-line}
+section label{display:block;margin-top:8px}
+section input{accent-color:#111}
+section .row{flex:none;max-width:100%;margin:0;flex-wrap:wrap}
+section button{min-width:100px;max-width:100%;overflow-wrap:anywhere}
+dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog main,dialog form{min-height:0;overflow:auto;overscroll-behavior:contain}
+dialog header,dialog footer{flex:none}
+dialog header h2{max-height:25dvh;overflow:auto}
+@media(max-width:540px){section:not([hidden]){gap:8px}section .row{width:100%}section button{flex:1}}
+dialog::backdrop{background:#0c14205c;backdrop-filter:blur(3px)}
+@media(min-width:481px){dialog.drawer[data-side=left]{margin:auto auto auto 14px}}
+dialog.drawer{margin:auto 14px auto auto;background:#f4f6fa;border-radius:20px}
+header,footer,.row{display:flex;gap:10px;align-items:center}
+header,footer{position:sticky;z-index:1;padding:16px 20px}
+header{top:0}footer{bottom:0;background:white;border-top:1px solid #ddd}
+h2,h3,p{margin:0;overflow-wrap:anywhere}
+h2{font-size:20px;letter-spacing:-.5px;line-height:1.3;flex:1}
+h3{font-size:15px;margin:18px 0 10px}
+h3:first-child{margin-top:0}
+.close{margin-left:auto;background:transparent;border:none;padding:8px}
+main{padding:18px 20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{flex-direction:column;position:relative;font-size:13px;line-height:1.25;min-height:92px;padding:10px 4px}
+.tile[aria-pressed=true],.rating[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:transparent}
+.tile[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:7px}
+small{font-size:12px;color:#586174;margin-left:auto;overflow-wrap:anywhere}
+textarea{width:100%;height:125px;resize:vertical;cursor:text;margin:8px 0;font-size:16px}
+.ratings{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr))}.rating{padding:10px 2px;min-width:0;min-height:44px}
+form{padding:22px}
+form .row,section .row{margin:12px 0}
+form .primary{width:100%;margin:14px 0}
+form small{display:block;text-align:center}
+[role=alert]{color:#a21822}
+.guide{left:0;right:0;height:4px;background:#ffb900;pointer-events:none;top:50%;box-shadow:0 0 1px #222}
+@media(max-width:480px){dialog.drawer{margin:auto}main{padding:14px}.grid{gap:6px}.tile{font-size:12px}.row{gap:5px}}
+`;
+function add(parent, tag, text, cls) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+function button(parent, label, click, cls) {
+  const b = add(parent, "button", label, cls);
+  b.type = "button";
+  b.onclick = click;
+  return b;
+}
+function icon(el, name) {
+  el.insertAdjacentHTML("afterbegin", icons[name]);
+}
+function theme(el, color) {
+  const light = color
+    .slice(1)
+    .match(/../g)
+    .map((x) => parseInt(x, 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  el.style.setProperty("--accent", color);
+  el.style.setProperty(
+    "--ink",
+    light[0] * 0.2126 + light[1] * 0.7152 + light[2] * 0.0722 > 0.179
+      ? "#101010"
+      : "white",
+  );
+}
+export function mount({
+  usage,
+  config,
+  url,
+  id,
+  read,
+  set,
+  visitor,
+  updateJourney,
+  privateMode,
+  post,
+}) {
+  const host = add(document.body, "div");
+  host.dataset.skControls = "";
+  const root = host.attachShadow({ mode: "open" });
+  add(root, "style", css);
+  const nav = add(root, "nav");
+  const side = config.accessibility_side === "right" ? "right" : "left";
+  nav.style[side] = "18px";
+  function trigger(type, label, cls, symbol) {
+    const b = button(
+      type === "feedback" ? root : nav,
+      "",
+      null,
+      "trigger " + cls,
+    );
+    b.setAttribute("aria-label", label);
+    b.setAttribute("aria-haspopup", "dialog");
+    theme(b, config[type + "_color"]);
+    const draw = (el) => {
+      if (!config[type + "_icon"]) return icon(el, symbol);
+      const img = add(el, "img");
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => {
+        img.remove();
+        icon(el, symbol);
+      };
+      img.src = new URL("/icons/" + id + "/" + type + ".png", url);
+    };
+    draw(b);
+    if (type === "feedback") add(b, "span", label);
+    const dialog = add(root, "dialog");
+    theme(dialog, config[type + "_color"]);
+    const head = add(dialog, "header");
+    draw(head);
+    const title = add(head, "h2", label);
+    title.id = type + "-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    const close = button(head, "", () => dialog.close(), "close");
+    close.setAttribute("aria-label", "Close");
+    icon(close, "x");
+    dialog.onclick = (e) => {
+      if (e.target === dialog) {
+        const r = dialog.getBoundingClientRect();
+        if (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        )
+          dialog.close();
+      }
+    };
+    const metric = type === "feedback" ? "feedback_widget" : "accessibility";
+    b.onclick = () => {
+      const body = dialog.querySelector(
+        "main:not([hidden]),form:not([hidden])",
+      );
+      if (body) body.scrollTop = 0;
+      present(dialog);
+      usage(metric, "Opened");
+    };
+    dialog.addEventListener("close", () => usage(metric, "Closed"));
+    dialog.onclose = () => b.focus({ preventScroll: true });
+    return { dialog, title };
+  }
+  const cookies = config.cookies && config.banner && !privateMode;
+  if (cookies) {
+    const panel = add(root, "section");
+    const text = add(panel, "div");
+    const copy = bannerCopy(config);
+    add(text, "h2", copy.banner_title);
+    add(text, "p", copy.banner_message);
+    const row = add(panel, "div", "", "row");
+    function choose(allow) {
+      try {
+        set("choice", allow ? "yes" : "no");
+        if (allow) visitor();
+        else set("id", "");
+      } catch {}
+      panel.hidden = true;
+      usage("consent", allow ? "Allowed" : "Declined");
+      updateJourney?.();
+    }
+    button(row, copy.banner_decline, () => choose(false));
+    button(row, copy.banner_allow, () => choose(true));
+    window.addEventListener("sitekraken:consent", () => {
+      panel.hidden = false;
+    });
+    try {
+      panel.hidden = !!read("choice");
+    } catch {
+      panel.hidden = true;
+    }
+    new ResizeObserver(() => {
+      nav.style.bottom = panel.offsetHeight + 16 + "px";
+    }).observe(panel);
+  }
+  if (config.accessibility) {
+    const { dialog } = trigger(
+      "accessibility",
+      "Accessibility",
+      "access",
+      "person-standing",
+    );
+    dialog.dataset.side = side;
+    accessibility(root, dialog, config.accessibility_brand, usage);
+  }
+  if (config.feedback) {
+    const { dialog, title } = trigger(
+      "feedback",
+      config.label,
+      "tab " + config.side,
+      "message-square-text",
+    );
+    title.textContent = config.prompt;
+    feedback(dialog, config.brand, config.rating_scale ?? 5, post, (label) =>
+      usage("feedback_widget", label),
+    );
+  }
+}
+function feedback(dialog, brand, scale, post, track) {
+  const form = add(dialog, "form");
+  add(form, "p", "Rate your experience (optional)");
+  const row = add(form, "div", "", "row");
+  row.classList.add("ratings");
+  row.style.setProperty("--columns", scale > 5 ? Math.ceil(scale / 2) : scale);
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", "Rate from 1 to " + scale);
+  let rating = 0;
+  for (let n = 1; n <= scale; n++) {
+    const b = button(
+      row,
+      String(n),
+      () => {
+        track("Rating clicked");
+        rating = rating === n ? 0 : n;
+        Array.from(row.children).forEach((el, i) =>
+          el.setAttribute("aria-pressed", rating === i + 1),
+        );
+      },
+      "rating",
+    );
+    b.setAttribute("aria-label", n + " out of " + scale);
+    b.setAttribute("aria-pressed", "false");
+  }
+  const label = add(form, "label", "Your feedback");
+  const input = add(label, "textarea");
+  form.noValidate = true;
+  input.maxLength = 1000;
+  input.required = true;
+  input.placeholder = "What worked well? What could be better?";
+  const notice = add(form, "p");
+  notice.setAttribute("role", "alert");
+  notice.id = "feedback-notice";
+  input.setAttribute("aria-describedby", notice.id);
+  input.oninput = () => {
+    input.removeAttribute("aria-invalid");
+    notice.textContent = "";
+  };
+  const submit = add(form, "button", "Send feedback", "primary");
+  submit.onclick = () => track("Send clicked");
+  if (brand) add(form, "small", brand);
+  const done = add(dialog, "main");
+  done.hidden = true;
+  add(done, "h2", "Thank you for your feedback!");
+  button(done, "Done", () => {
+    track("Done clicked");
+    dialog.close();
+  });
+  dialog.addEventListener("close", () => {
+    done.hidden = true;
+    form.hidden = false;
+  });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    if (!input.value.trim()) {
+      input.setAttribute("aria-invalid", "true");
+      notice.textContent = "Enter a message before sending feedback.";
+      input.focus({ preventScroll: true });
+      return;
+    }
+    submit.disabled = true;
+    notice.textContent = "";
+    try {
+      const res = await post({
+        kind: "feedback",
+        message: input.value.trim(),
+        rating,
+        rating_scale: scale,
+      });
+      if (res.status === 409) {
+        notice.textContent =
+          "The rating scale changed. Reload the page before submitting.";
+        return;
+      }
+      if (res.status === 429) {
+        notice.textContent =
+          "Too many messages. Try again in " +
+          (res.headers.get("Retry-After") || 60) +
+          " seconds.";
+        return;
+      }
+      if (!res.ok) throw Error();
+      form.reset();
+      track("Submitted");
+      if (rating)
+        row.children[rating - 1].setAttribute("aria-pressed", "false");
+      rating = 0;
+      if (dialog.open) {
+        form.hidden = true;
+        done.hidden = false;
+        done.querySelector("button").focus({ preventScroll: true });
+      }
+    } catch {
+      notice.textContent = "Could not send feedback. Please try again.";
+    } finally {
+      submit.disabled = false;
+    }
+  };
+}
+function accessibility(root, dialog, brand, usage) {
+  dialog.className = "drawer";
+  const main = add(dialog, "main");
+  const footer = add(dialog, "footer");
+  const style = add(document.head, "style");
+  const guide = add(root, "div", "", "guide");
+  guide.hidden = true;
+  const follow = (e) => (guide.style.top = e.clientY + 16 + "px");
+  const options = [
+    [
+      "Reading & text",
+      [
+        ["Larger text", "baseline", "html{font-size:135%!important}"],
+        [
+          "Easy reading",
+          "book-open",
+          "body *{font-family:Arial,sans-serif!important}",
+        ],
+        [
+          "Line height",
+          "align-vertical-space-between",
+          "body *{line-height:1.9!important}",
+        ],
+        [
+          "Letter spacing",
+          "letter-spacing",
+          "body *{letter-spacing:.12em!important}",
+        ],
+        [
+          "Word spacing",
+          "align-horizontal-space-between",
+          "body *{word-spacing:.35em!important}",
+        ],
+        [
+          "Align left",
+          "align-left",
+          "body :is(p,article,li,h1,h2,h3,h4,h5,h6){text-align:left!important}",
+        ],
+      ],
+    ],
+    [
+      "Color & display",
+      [
+        [
+          "Dark contrast",
+          "moon",
+          "body,body *{background-color:#101010!important;color:#fff!important;border-color:white!important}body a{color:#ffde65!important}",
+          "contrast",
+        ],
+        [
+          "Light contrast",
+          "sun",
+          "body,body *{background-color:#fff!important;color:#000!important;border-color:black!important}body a{color:#0029be!important}",
+          "contrast",
+        ],
+        [
+          "Grayscale",
+          "contrast",
+          "body > :not([data-sk-controls]){filter:grayscale(1)!important}",
+        ],
+        [
+          "Hide images",
+          "image-off",
+          "body :is(img,picture,svg,canvas){visibility:hidden!important}body *{background-image:none!important}",
+        ],
+        [
+          "Reduce motion",
+          "pause",
+          "html,body,body *,body *::before,body *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}",
+        ],
+        ["Reading guide", "scan-eye", ""],
+      ],
+    ],
+    [
+      "Navigation",
+      [
+        [
+          "Highlight links",
+          "underline",
+          "body a{outline:2px solid currentColor!important;text-decoration:underline!important}",
+        ],
+        [
+          "Show headings",
+          "heading",
+          "body :is(h1,h2,h3,h4,h5,h6){outline:3px solid #f59800!important}",
+        ],
+        [
+          "Focus outline",
+          "focus",
+          "body :focus{outline:4px solid #2660ee!important;outline-offset:3px!important;box-shadow:0 0 0 8px white!important}",
+        ],
+      ],
+    ],
+  ];
+
+  const tiles = [];
+  function apply() {
+    style.textContent = tiles
+      .filter((t) => t.on)
+      .map((t) => t.css)
+      .join("\n");
+    for (const t of tiles) t.b.setAttribute("aria-pressed", t.on);
+    guide.hidden = !tiles.find((t) => t.label === "Reading guide").on;
+    document[guide.hidden ? "removeEventListener" : "addEventListener"](
+      "pointermove",
+      follow,
+    );
+  }
+  for (const [heading, items] of options) {
+    add(main, "h3", heading);
+    const grid = add(main, "div", "", "grid");
+    for (const [label, symbol, css, group] of items) {
+      const t = { label, css, group, on: false };
+      t.b = button(
+        grid,
+        label,
+        () => {
+          if (group)
+            for (const other of tiles)
+              if (other !== t && other.group === group) other.on = false;
+          t.on = !t.on;
+          usage(t.on ? "enabled" : "disabled", label);
+          apply();
+        },
+        "tile",
+      );
+      icon(t.b, symbol);
+      tiles.push(t);
+    }
+  }
+  icon(
+    button(footer, "Reset all", () => {
+      usage("accessibility", "Reset all");
+      for (const t of tiles) t.on = false;
+      apply();
+    }),
+    "rotate-ccw",
+  );
+  dialog.addEventListener("close", () => {
+    for (const t of tiles) if (t.on) usage("retained", t.label);
+  });
+  if (brand) add(footer, "small", brand);
+  apply();
+}
+// Lucide icons, see lucide-license.txt
+const icons = {
+  baseline:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16" /> <path d="m6 16 6-12 6 12" /> <path d="M8 12h8" /> </svg>',
+  "book-open":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /> </svg>',
+  "align-vertical-space-between":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="6" x="5" y="15" rx="2" /> <rect width="10" height="6" x="7" y="3" rx="2" /> <path d="M2 21h20" /> <path d="M2 3h20" /> </svg>',
+  "letter-spacing":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14H9" /> <path d="M21 3v18" /> <path d="M3 3v18" /> <path d="m8 16 3.453-7.648a.6.6 0 0 1 1.094.001L16 16" /> </svg>',
+  "align-horizontal-space-between":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="6" height="14" x="3" y="5" rx="2" /> <rect width="6" height="10" x="15" y="7" rx="2" /> <path d="M3 2v20" /> <path d="M21 2v20" /> </svg>',
+  "align-left":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H3" /> <path d="M15 12H3" /> <path d="M17 19H3" /> </svg>',
+  moon: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /> </svg>',
+  sun: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /> </svg>',
+  contrast:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /> </svg>',
+  "image-off":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22" /> <path d="M10.41 10.41a2 2 0 1 1-2.83-2.83" /> <line x1="13.5" x2="6" y1="13.5" y2="21" /> <line x1="18" x2="21" y1="12" y2="15" /> <path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59" /> <path d="M21 15V5a2 2 0 0 0-2-2H9" /> </svg>',
+  pause:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /> </svg>',
+  "scan-eye":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <circle cx="12" cy="12" r="1" /> <path d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0" /> </svg>',
+  underline:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v6a6 6 0 0 0 12 0V4" /> <line x1="4" x2="20" y1="20" y2="20" /> </svg>',
+  heading:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V4" /> <path d="M6 12h12" /> <path d="M6 20V4" /> </svg>',
+  focus:
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /> <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> </svg>',
+  "rotate-ccw":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> </svg>',
+  x: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg>',
+  "person-standing":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v6" /> <path d="m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21" /> <path d="M5 6s3.5 2 7 2 7-2 7-2" /> <circle cx="12" cy="4" r="1" fill="currentColor" /> </svg>',
+  "message-square-text":
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /> <path d="M7 11h10" /> <path d="M7 15h6" /> <path d="M7 7h8" /> </svg>',
+};

@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SiteKraken · Open-source website analytics</title>
+    <meta
+      name="description"
+      content="Understand how people find your site, where they get stuck and what to improve with SiteKraken’s self-hosted analytics."
+    />
+    <meta
+      property="og:title"
+      content="SiteKraken · Website analytics you control"
+    />
+    <meta
+      property="og:description"
+      content="Explore a working demo of open-source analytics, then run it on your own server."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/logos/kraken-small.svg" />
+    <link rel="stylesheet" href="/public.css" />
+    <link rel="stylesheet" href="/about/tour.css" />
+    <script type="module" src="/about/preview.js"></script>
+  </head>
+  <body class="tour">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <nav aria-label="Main">
+        <a class="lock" href="/about/"
+          ><img src="/logos/kraken-small.svg" alt="" width="35" />SiteKraken</a
+        >
+        <a class="desktop" href="#analytics">Features</a
+        ><a class="desktop" href="/docs/#hosting">Self-hosting</a
+        ><a href="/docs/">Docs</a
+        ><a class="primary" href="/demo/">Try demo ↗</a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <img src="/logos/kraken.svg" alt="" width="94" height="94" />
+        <h1>Website analytics<br />you <em>control</em></h1>
+        <p>
+          Find out what brings people to your site, where they get stuck and
+          what to improve next. You decide where your data lives.
+        </p>
+        <div class="actions">
+          <a class="primary" href="/docs/#start">Get started →</a
+          ><a href="/demo/">Explore the demo ↗</a>
+        </div>
+        <small>Open source · Self-hosted · Cookies off by default</small>
+      </section>
+      <nav class="jump" aria-label="Explore SiteKraken">
+        <a href="#analytics">Analytics</a><a href="#privacy">Privacy</a
+        ><a href="#widgets">Widgets</a><a href="#hosting">Hosting</a
+        ><a href="#ai">AI</a><a href="#faq">FAQ</a>
+      </nav>
+      <section
+        id="analytics"
+        class="showcase"
+        aria-label="Interactive dashboard preview"
+      >
+        <div class="preview">
+          <div class="meta">
+            <b>Acme Corp</b><span class="online">18 live viewers</span
+            ><small>Sample data</small>
+          </div>
+          <div id="totals"></div>
+          <div class="chart-tools">
+            <b>Traffic over time</b>
+            <div class="switcher" aria-label="Sample date range" role="group">
+              <button data-days="7" aria-pressed="false">7 days</button
+              ><button data-days="30" aria-pressed="true">30 days</button
+              ><button data-days="90" aria-pressed="false">90 days</button>
+            </div>
+          </div>
+          <div id="graph"><a href="/demo/">Open the sample dashboard</a></div>
+        </div>
+      </section>
+      <div class="chapter">
+        <h2>From the first visit<br />to the <em>next click</em></h2>
+        <p>
+          See how people find their way around a site with these sample reports.
+        </p>
+      </div>
+      <section class="wide-panel mint">
+        <div>
+          <small>Audience</small>
+          <h2>Where are your visitors?</h2>
+          <p>
+            See where your audience is concentrated. Estimated locations can
+            help you decide which regions to focus on next.
+          </p>
+          <a href="/docs/#visitor-locations">How location works →</a>
+        </div>
+        <div class="map-panel">
+          <svg
+            id="world"
+            viewBox="0 0 640 295"
+            role="img"
+            aria-label="Sample map of views by country"
+          ></svg>
+          <div class="key">Fewer views <i></i> More views</div>
+        </div>
+      </section>
+      <div class="pair">
+        <section class="panel ice">
+          <small>Live traffic</small>
+          <h2>Find the right time to publish</h2>
+          <p>
+            See how busy your site is right now and when traffic usually peaks.
+            Use those patterns to time your next announcement.
+          </p>
+          <div class="paper">
+            <b>Activity by hour</b>
+            <div
+              id="heat"
+              role="img"
+              aria-label="Sample hourly traffic with a midday peak"
+            ></div>
+            <div class="between">
+              <small>00:00</small><small>12:00</small><small>23:00 UTC</small>
+            </div>
+          </div>
+        </section>
+        <section class="panel peach">
+          <small>Click reports</small>
+          <h2>What catches their attention?</h2>
+          <p>
+            Find out which buttons and links people use. See which next steps
+            are easy to find and which ones might need a clearer invitation.
+          </p>
+          <div class="paper">
+            <b>Clicks on /pricing</b>
+            <div class="bar-list">
+              <span>Start trial <b>1,204</b></span
+              ><span>Compare plans <b>812</b></span
+              ><span>Read the guide <b>329</b></span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="wide-panel lavender reverse">
+        <div>
+          <small>Visitor journeys</small>
+          <h2>Spot the detours</h2>
+          <p>
+            See the pages people visit and how far they get before taking
+            action. Look for places where a shorter path could help.
+          </p>
+          <a href="/docs/#events">Explore visitor journeys →</a>
+        </div>
+        <ol class="journey">
+          <li><b>Home</b>Page viewed</li>
+          <li><b>Compare plans</b>Link clicked</li>
+          <li><b>Pricing</b>75% reached</li>
+          <li><b>Start trial</b>Button clicked</li>
+        </ol>
+      </section>
+      <div class="chapter" id="privacy">
+        <h2>Decide what to <em>keep</em></h2>
+      </div>
+      <div class="pair">
+        <section class="panel mint">
+          <small>Cookie controls</small>
+          <h2>Start without cookies</h2>
+          <p>
+            Learn which pages are popular without setting cookies. If you want
+            to recognize returning visitors, you can ask their permission first.
+          </p>
+          <div class="paper">
+            <b>Privacy settings preview</b
+            ><label class="example-switch"
+              >Recognize returning browsers<input
+                id="cookie-example"
+                type="checkbox"
+                role="switch"
+            /></label>
+            <p id="cookie-state" role="status">
+              Cookie-free page views. This preview stores nothing.
+            </p>
+          </div>
+          <a href="/docs/#privacy">Read about consent →</a>
+        </section>
+        <section class="panel ice">
+          <small>Traffic trends</small>
+          <h2>Compare this year to last</h2>
+          <p>
+            See whether a busy month reflects a seasonal pattern or a change in
+            traffic. Compare it with the same month last year.
+          </p>
+          <div class="paper periods">
+            <p><b>90</b> days of detailed reports</p>
+            <p><b>24</b> months of daily totals</p>
+          </div>
+          <a href="/docs/#traffic-history">Explore traffic history →</a>
+        </section>
+      </div>
+      <div class="chapter" id="widgets">
+        <h2>Give visitors a <em>voice</em></h2>
+      </div>
+      <section class="wide-panel peach">
+        <div>
+          <small>Feedback</small>
+          <h2>Find out what’s missing</h2>
+          <p>
+            A traffic chart can show where people leave. A quick rating and a
+            comment can tell you what was missing.
+          </p>
+          <a href="/docs/#widgets">Explore feedback →</a>
+        </div>
+        <div class="paper feedback">
+          <b>How helpful was this page?</b>
+          <div id="rating" role="group" aria-label="Sample feedback rating">
+            <button>1</button><button>2</button><button>3</button
+            ><button>4</button><button>5</button>
+          </div>
+          <p role="status" id="rating-note">
+            Try a rating. This preview sends nothing.
+          </p>
+        </div>
+      </section>
+      <section class="wide-panel reverse lavender">
+        <div>
+          <small>Accessibility</small>
+          <h2>Make reading more comfortable</h2>
+          <p>
+            Let visitors adjust how your site looks to make it easier to read.
+            See which options they rely on to guide your next design update.
+          </p>
+          <a href="/accessibility/">Accessibility and limitations →</a>
+        </div>
+        <div class="paper reader">
+          <div class="switcher" role="group" aria-label="Reading preview">
+            <button aria-pressed="false" data-mode="large">Larger text</button
+            ><button aria-pressed="false" data-mode="space">Spacing</button
+            ><button aria-pressed="false" data-mode="dark">Contrast</button>
+          </div>
+          <p>
+            Try the reading controls on this paragraph. Choose a setting again
+            to turn it off.
+          </p>
+        </div>
+      </section>
+      <div class="chapter" id="hosting">
+        <h2>Run it on <em>your terms</em></h2>
+      </div>
+      <section class="wide-panel night">
+        <div>
+          <small>Self-hosting</small>
+          <h2>Keep your data in your hands</h2>
+          <p>
+            Host SiteKraken yourself so you decide where your analytics live,
+            which sites send data and who can see the results.
+          </p>
+          <a href="/docs/#hosting">Compare hosting options →</a>
+        </div>
+        <div class="terminal">
+          <small>Example workspace</small>
+          <b>Acme Corp</b>
+          <div>Analytics hosted by <strong>Acme Corp</strong></div>
+          <div>Website <strong>acme.example</strong></div>
+          <div>Report access <strong>Invited team</strong></div>
+        </div>
+      </section>
+      <div class="trio">
+        <section>
+          <img src="/chart-no-axes-combined.svg" alt="" />
+          <h2>Keep pages responsive</h2>
+          <p>
+            Measure activity in the background so visitors can keep reading,
+            browsing and shopping.
+          </p>
+          <a href="/docs/#reports">Explore the reports →</a>
+        </section>
+        <section>
+          <img src="/users.svg" alt="" />
+          <h2>Keep your team informed</h2>
+          <p>
+            Give teammates a shared view of what’s working. Let them explore
+            reports while you choose who can change settings.
+          </p>
+          <a href="/docs/#team">Manage roles →</a>
+        </section>
+        <section>
+          <img src="/code-xml.svg" alt="" />
+          <h2>Ask your own assistant</h2>
+          <p>
+            Bring traffic trends into the AI assistant you already use. Choose
+            which sites to share and keep access read-only.
+          </p>
+          <a href="/docs/#ai-setup">See how sharing works →</a>
+        </section>
+      </div>
+      <div class="chapter" id="ai">
+        <h2>Ask your <em>analytics</em></h2>
+      </div>
+      <div class="providers" aria-label="AI coding tools">
+        <a href="https://openai.com/codex/"
+          ><img src="/logos/openai.svg" alt="" width="32" height="32" />OpenAI
+          Codex</a
+        >
+        <a href="https://code.claude.com/docs/en/mcp"
+          ><img
+            src="/logos/claude-color.svg"
+            alt=""
+            width="32"
+            height="32"
+          />Claude Code</a
+        >
+        <a href="https://geminicli.com/"
+          ><img
+            src="/logos/gemini-color.svg"
+            alt=""
+            width="32"
+            height="32"
+          />Gemini CLI</a
+        >
+      </div>
+      <section class="wide-panel ice insights">
+        <div>
+          <small>AI insights</small>
+          <h2>Turn a question into a report</h2>
+          <p>
+            Ask what changed after a launch or which pages attracted the most
+            attention. Your AI assistant can use your reports to answer in plain
+            language.
+          </p>
+          <p>
+            You choose which sites to share. The connection excludes visitor
+            comments and individual journeys.
+          </p>
+          <a href="/docs/#ai-setup">Connect your assistant →</a>
+        </div>
+        <div class="paper chat">
+          <div class="between">
+            <b>Acme Corp</b><small>Simulated chat · 30 days</small>
+          </div>
+          <div class="conversation" aria-live="polite" aria-atomic="true">
+            <p id="question">Which pages got the most views?</p>
+            <div class="reply">
+              <div class="speaker">
+                <img
+                  src="/logos/kraken-small.svg"
+                  width="26"
+                  height="26"
+                  alt=""
+                />Sample answer
+              </div>
+              <div class="thinking" aria-hidden="true">•••</div>
+              <div class="answer">
+                <p id="insight">
+                  The home page led with 38% of views. Pricing came next at 24%.
+                </p>
+                <div id="breakdown"></div>
+              </div>
+            </div>
+          </div>
+          <div
+            class="topics"
+            role="group"
+            aria-label="Choose a sample question"
+          >
+            <button data-topic="path" aria-pressed="true">Top pages</button
+            ><button data-topic="ref" aria-pressed="false">Referrals</button
+            ><button data-topic="device" aria-pressed="false">Devices</button>
+          </div>
+        </div>
+      </section>
+      <section class="wide-panel mint reverse">
+        <div>
+          <small>Make it yours</small>
+          <h2>Build the report you’re missing</h2>
+          <p>
+            Want a weekly summary for your team or a dashboard that matches your
+            brand? Use your preferred AI coding tool to adapt the open-source
+            app.
+          </p>
+          <p>
+            Try this prompt on a copy of the project and review the changes
+            before publishing.
+          </p>
+          <a href="/docs/#customize">Customize your dashboard →</a>
+        </div>
+        <div class="paper prompt">
+          <small>Try this coding prompt</small>
+          <p id="prompt-text">
+            Create a weekly report that shows how traffic changed from the
+            previous week. Highlight the busiest day and flag any gaps in the
+            data.
+          </p>
+          <button id="copy-prompt">Copy prompt</button
+          ><small id="copy-status" role="status"></small>
+        </div>
+      </section>
+      <p class="attribution">
+        Third-party tools are optional. Provider names and marks belong to their
+        respective owners. Icons from
+        <a href="https://github.com/lobehub/lobe-icons">Lobe Icons</a> ·
+        <a href="/lobe-icons-license.txt">License</a>
+      </p>
+      <section class="faq" id="faq">
+        <h2>Questions, answered</h2>
+        <details>
+          <summary>What does SiteKraken cost?</summary>
+          <p>
+            SiteKraken is available under the
+            <a href="/license.txt">MIT license</a>. You pay for the
+            infrastructure, backups and maintenance you choose.
+          </p>
+        </details>
+        <details>
+          <summary>Can I use my existing cookie banner?</summary>
+          <p>
+            Yes. Disable the built-in banner and use your consent manager to
+            load the script when appropriate. SiteKraken cannot infer a
+            visitor’s choice from another banner. The built-in banner controls
+            only SiteKraken cookies. See the
+            <a href="/docs/#privacy">privacy guide</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Does refreshing count as another visit?</summary>
+          <p>
+            A refresh adds a page view. A recognized visitor with the same
+            cookie still counts once in the selected period.
+          </p>
+        </details>
+        <details>
+          <summary>Can I try it without installing anything?</summary>
+          <p>
+            The <a href="/demo/">interactive demo</a> runs in your browser with
+            simulated data. No account or server is required.
+          </p>
+        </details>
+        <details>
+          <summary>Where can I get help?</summary>
+          <p>
+            See the <a href="/support/">support guide</a> for setup checks and
+            troubleshooting steps.
+          </p>
+        </details>
+      </section>
+      <section class="closing">
+        <img width="64" src="/logos/kraken.svg" alt="" />
+        <h2>See what you can learn</h2>
+        <p>
+          Explore Acme Corp’s sample reports before setting up your own site.
+        </p>
+        <a class="primary" href="/demo/">Open the demo ↗</a>
+      </section>
+    </main>
+    <footer>
+      <div class="links">
+        <a class="lock" href="/about/"
+          ><img src="/logos/kraken-small.svg" width="32" alt="" />SiteKraken</a
+        >
+        <div>
+          <b>Product</b><a href="/demo/">Interactive demo</a
+          ><a href="/docs/">Documentation</a
+          ><a href="/docs/#hosting">Self-hosting</a>
+        </div>
+        <div>
+          <b>Resources</b><a href="/support/">Support</a
+          ><a href="/security/">Security</a
+          ><a href="/accessibility/">Accessibility</a>
+        </div>
+        <div>
+          <b>Policies</b><a href="/privacy/">Privacy and cookies</a
+          ><a href="/disclaimer/">Disclaimer</a
+          ><a href="/license.txt">MIT license</a>
+        </div>
+      </div>
+      <p>
+        Examples use simulated data. Site operators manage their own
+        infrastructure, privacy settings and visitor notices.
+        <a href="/disclaimer/">Read the full disclaimer.</a>
+      </p>
+    </footer>
+  </body>
+</html>

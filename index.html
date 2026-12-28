@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tidewell • SiteKraken test</title>
+    <script
+      defer
+      src="http://127.0.0.1:8140/tracker.js"
+      data-site="c268d562298a57c7d5aa"
+    ></script>
+    <style>
+      body {
+        margin: 0;
+        background: #faf7ed;
+        color: #153739;
+        font: 18px/1.6 system-ui;
+      }
+      section {
+        min-height: 52vh;
+        padding: 7vh 14vw;
+        display: grid;
+        align-content: center;
+        justify-items: start;
+        gap: 18px;
+      }
+      section:nth-child(even) {
+        background: #e1ebdf;
+      }
+      section:first-child,
+      section:last-child {
+        background: #113c40;
+        color: white;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+        max-width: 44ch;
+      }
+      h1,
+      h2 {
+        font: normal clamp(42px, 6vw, 94px)/1 Georgia;
+        letter-spacing: -0.04em;
+      }
+      small {
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        font-weight: bold;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 5px;
+      }
+      button,
+      .cta {
+        border: 0;
+        border-radius: 40px;
+        padding: 12px 22px;
+        font: bold 16px system-ui;
+        background: #fa9666;
+        color: #162f31;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      button:hover,
+      .cta:hover {
+        background: #ffc49d;
+      }
+      div {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      svg {
+        width: 100%;
+        max-height: 32vh;
+      }
+      input {
+        font: inherit;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <section id="home" data-sk-section="Welcome">
+      <small>01 / Tidewell • coastal walks</small>
+      <h1>A day by the sea.</h1>
+      <svg
+        viewBox="0 0 800 210"
+        role="img"
+        aria-label="Sunset over the headland"
+      >
+        <circle cx="510" cy="108" r="96" fill="#fa9666" />
+        <path fill="#75b2a7" d="M0 123H800V210H0Z" />
+        <path
+          fill="#fceac4"
+          d="M400 130h220l-120 8 93 8-130 10 80 9-57 7 21-12-64-8 95-10zM165 90l5-51h15l5 51z"
+        />
+        <path
+          fill="#07272a"
+          d="M0 64L220 82 380 154 0 186ZM160 39l18-16 17 16ZM800 80L662 120 610 188 800 197Z"
+        />
+      </svg>
+      <div>
+        <a class="cta" href="#routes" data-sk-label="Explore routes"
+          >Explore routes ↓</a
+        ><a href="#booking" data-sk-label="Skip to booking">Book a walk</a>
+      </div>
+    </section>
+    <section id="routes" data-sk-section="Routes">
+      <small>02 / Routes</small>
+      <h2>Pick a trail.</h2>
+      <div>
+        <button
+          data-sk-label="Cove trail"
+          onclick="trail.textContent = 'Cove loop · 3 km · easy'"
+        >
+          Cove loop</button
+        ><button
+          data-sk-label="Cliff trail"
+          onclick="trail.textContent = 'Cliff path · 9 km · steep'"
+        >
+          Cliff path
+        </button>
+      </div>
+      <output id="trail">Choose a route to see the distance.</output>
+    </section>
+    <section id="schedule" data-sk-section="Schedule">
+      <small>03 / Schedule</small>
+      <h2>Morning or evening?</h2>
+      <div>
+        <button
+          data-sk-label="Morning"
+          onclick="slot.textContent = 'Meet at 08:30 by the pier.'"
+        >
+          Morning</button
+        ><button
+          data-sk-label="Evening"
+          onclick="slot.textContent = 'Meet at 17:00 by the pier.'"
+        >
+          Evening
+        </button>
+      </div>
+      <output id="slot"></output>
+    </section>
+    <section id="pack" data-sk-section="Packing">
+      <small>04 / Packing list</small>
+      <h2>Ready to go?</h2>
+      <form>
+        <label><input type="checkbox" /> Water</label>
+        <label><input type="checkbox" /> Boots</label>
+        <label><input type="checkbox" /> Jacket</label>
+        <button type="reset" data-sk-label="Reset packing">Reset list</button>
+      </form>
+    </section>
+    <section id="cost" data-sk-section="Prices">
+      <small>05 / Prices</small>
+      <h2>Plan your group.</h2>
+      <div>
+        <button
+          aria-label="Remove guest"
+          data-sk-label="Remove guest"
+          onclick="change(-1)"
+        >
+          −</button
+        ><output id="total">1 × £25 = £25</output
+        ><button
+          aria-label="Add guest"
+          data-sk-label="Add guest"
+          onclick="change(1)"
+        >
+          +
+        </button>
+      </div>
+      <a href="#booking" data-sk-label="Continue booking"
+        >Continue to booking →</a
+      >
+    </section>
+    <section id="faq" data-sk-section="FAQ">
+      <small>06 / Questions</small>
+      <h2>Finding us.</h2>
+      <button
+        data-sk-label="Show directions"
+        aria-expanded="false"
+        onclick="
+          directions.hidden = !directions.hidden;
+          this.setAttribute('aria-expanded', !directions.hidden);
+        "
+      >
+        Where is the pier?
+      </button>
+      <p hidden id="directions">
+        Follow the promenade past the blue boathouse.
+      </p>
+    </section>
+    <section id="guide" data-sk-section="Resources">
+      <small>07 / Resources</small>
+      <h2>Explore further.</h2>
+      <a
+        target="_blank"
+        rel="noopener"
+        href="https://www.openstreetmap.org/"
+        data-sk-label="Open map"
+        >OpenStreetMap ↗</a
+      ><a
+        target="_blank"
+        rel="noopener"
+        href="https://www.metoffice.gov.uk/weather/forecast/uk"
+        data-sk-label="Weather forecast"
+        >Weather forecast ↗</a
+      >
+    </section>
+    <section id="notes" data-sk-section="Notes">
+      <small>08 / Privacy test</small>
+      <h2>Personal notes.</h2>
+      <p>This form is excluded from click tracking. Nothing is saved.</p>
+      <form data-sk-ignore>
+        <input aria-label="Trip notes" placeholder="Try a sample note" />
+        <button type="reset" data-sk-label="Ignored reset">Clear</button>
+      </form>
+    </section>
+    <section id="booking" data-sk-section="Booking">
+      <small>09 / Demo checkout</small>
+      <h2>Save your spot.</h2>
+      <p>No payment or reservation will be made.</p>
+      <button
+        data-sk-label="Click me to buy"
+        onclick="
+          receipt.textContent = 'Demo complete for ' + guests + ' walker(s).'
+        "
+      >
+        Book now</button
+      ><output id="receipt"></output>
+    </section>
+    <section id="end" data-sk-section="Finish">
+      <small>10 / Tidewell</small>
+      <h2>How was the walk?</h2>
+      <p>
+        Try the feedback and accessibility widgets here to check your scroll
+        position.
+      </p>
+      <a href="#home" data-sk-label="Back to top">Back to the top ↑</a>
+    </section>
+    <script>
+      let guests = 1;
+      function change(delta) {
+        guests = Math.max(1, guests + delta);
+        total.textContent = guests + " × £25 = £" + guests * 25;
+        receipt.textContent = "";
+      }
+    </script>
+  </body>
+</html>
