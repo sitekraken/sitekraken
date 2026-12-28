@@ -235,7 +235,9 @@ async def history(request: Request, key: str):
 
 @app.get("/api/report/{key}")
 async def report(args: Annotated[tuple[str, int], Depends(valid_site)]):
-    return await store.report(*args, feedback=True)
+    report = await store.report(*args, feedback=True)
+    report["cookies"] = (await store.site(args[0])).get("cookies", False)
+    return report
 
 
 @app.get("/collect/{key}")
@@ -278,6 +280,8 @@ async def live(request: Request, key: str):
 class Event(BaseModel):
     kind: Literal[
         "view",
+        "visit",
+        "engaged",
         "feedback",
         "pulse",
         "leave",
@@ -329,6 +333,19 @@ async def collect(key: str, request: Request):
             return limited
     rows = []
     for event in events:
+        if event.kind in ("visit", "engaged"):
+            if not event.tab:
+                raise HTTPException(400)
+            rows.append(
+                {
+                    "site": key,
+                    "ts": int(time.time()),
+                    "kind": event.kind,
+                    "target": event.tab,
+                    "path": event.path if event.kind == "visit" else "/",
+                }
+            )
+            continue
         if event.kind in ("button", "link"):
             rows.append(clicks.row(key, config, event))
             continue

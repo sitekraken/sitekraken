@@ -1,0 +1,23 @@
+<clickhouse>
+  <logger><level>warning</level><console>true</console></logger>
+  <path>/data/sitekraken/clickhouse/</path>
+  <tmp_path>/data/sitekraken/clickhouse/tmp/</tmp_path>
+  <listen_host>127.0.0.1</listen_host>
+  <http_port>8123</http_port>
+  <timezone>UTC</timezone>
+  <mark_cache_size>134217728</mark_cache_size>
+  <uncompressed_cache_size>67108864</uncompressed_cache_size>
+  <background_schedule_pool_size>16</background_schedule_pool_size>
+  <background_message_broker_schedule_pool_size>4</background_message_broker_schedule_pool_size>
+  <background_distributed_schedule_pool_size>4</background_distributed_schedule_pool_size>
+  <background_buffer_flush_schedule_pool_size>4</background_buffer_flush_schedule_pool_size>
+  <profiles><default><max_threads>4</max_threads></default></profiles>
+  <users>
+    <kraken>
+      <password from_env="DB_PASSWORD"/>
+      <networks><ip>127.0.0.1</ip></networks>
+      <profile>default</profile><quota>default</quota>
+    </kraken>
+  </users>
+  <quotas><default/></quotas>
+</clickhouse>

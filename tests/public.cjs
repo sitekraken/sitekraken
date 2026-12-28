@@ -35,7 +35,7 @@ const base = origin + prefix;
       for (const url of ["/", "/docs/", "/demo/"]) {
         await p.goto(base + url);
         if (url === "/docs/") {
-          assert.equal(await p.locator("#glossary h3").count(), 22);
+          assert.equal(await p.locator("#glossary h3").count(), 24);
           const active = async (id) => {
             await p
               .locator('aside a[aria-current="location"][href="#' + id + '"]')
@@ -50,7 +50,7 @@ const base = origin + prefix;
           await p.goBack();
           await active("privacy");
           await p.evaluate(() =>
-            document.getElementById("cookie-visitors").scrollIntoView(),
+            document.getElementById("bounce-rate").scrollIntoView(),
           );
           await active("reports");
           await p.evaluate(() =>
@@ -101,11 +101,21 @@ const base = origin + prefix;
           assert.equal(await p.locator("#breakdown div").count(), 3);
           await p.click('[data-days="7"]');
           assert.equal(await p.locator(".chart rect").count(), 7);
+          assert.equal(
+            await p.innerText("#totals div:nth-child(2) b"),
+            "36.8%",
+          );
           await p.waitForSelector("#world path");
           await p.click("#cookie-example");
           await p.getByText(/A returning browser could/).waitFor();
           await p.click("#rating button:last-child");
-          await p.getByText(/You selected 5/).waitFor();
+          assert.equal(await p.innerText('#rating [aria-pressed="true"]'), "5");
+          await p.click("#rating button:first-child");
+          assert.equal(await p.innerText('#rating [aria-pressed="true"]'), "1");
+          assert.doesNotMatch(
+            await p.innerText("main"),
+            /You selected|Nothing was sent|This preview/i,
+          );
           await p.click('[data-mode="large"]');
           await p.waitForSelector(".reader p.large");
           await p.locator(".faq summary").first().click();
@@ -131,7 +141,7 @@ const base = origin + prefix;
         }
         if (url === "/demo/") {
           const buttons = p.locator(".report-info");
-          assert.equal(await buttons.count(), 21);
+          assert.equal(await buttons.count(), 22);
           const aligned = await p
             .locator("#reports .report-info")
             .evaluateAll((items) =>
@@ -168,10 +178,10 @@ const base = origin + prefix;
             .click();
           assert.equal(await p.locator(".chart rect").count(), 7);
           await p
-            .getByRole("button", { name: "About Cookie visitors" })
+            .getByRole("button", { name: "About Bounce rate", exact: true })
             .click();
           await p.locator("#content a").click();
-          await p.locator("#cookie-visitors:target").waitFor();
+          await p.locator("#bounce-rate:target").waitFor();
         }
         console.log(width, url);
       }

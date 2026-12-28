@@ -40,6 +40,7 @@ export function login(onLogin, register = false, invitation = false) {
  <label>Email address<input type="email" name="email" autocomplete="email" required autofocus></label>
  <label>Password<input name="password" type="password" minlength="12" maxlength="256" autocomplete="${register ? "new" : "current"}-password" required></label>
  ${register ? "<p>Use at least 12 characters.</p>" : ""}
+ ${register && document.documentElement.hasAttribute("data-registration-key") ? '<label>Registration key<input type="password" name="registration_key" autocomplete="off" required></label>' : ""}
  <button class="black">${title}</button></form><button id="switchAuth">${register ? "Already registered? Sign in" : "Create an account"}</button>`,
     async (f) => {
       const result = await api(

@@ -188,7 +188,9 @@ article {
   font-size: 11px;
   fill: #666;
 }
+.legend + small { display:block; margin:0 0 16px; color:#575757; }
 .legend {
+  flex-wrap:wrap;
   display: flex;
   align-items: center;
   font-size: 12px;

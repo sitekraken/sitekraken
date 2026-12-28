@@ -218,7 +218,9 @@ footer {
 .plot {
   padding: 22px 26px 16px;
 }
+.legend + small { display:block; margin:0 0 16px; color:#575757; }
 .legend {
+  flex-wrap:wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -707,6 +709,8 @@ td:last-child {
   color: var(--countries);
   font-weight: 600;
 }
+.landings td:first-child { overflow-wrap:anywhere; }
+.landings td:last-child { color:#7941ba; }
 .clicks {
   min-width: 620px;
 }

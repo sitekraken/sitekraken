@@ -74,7 +74,7 @@ function issue(field) {
       !field.value.split("@").at(-1).includes("."))
   )
     return emailHelp;
-  if (field.type === "password" && Array.from(field.value).length < 12)
+  if (field.name === "password" && Array.from(field.value).length < 12)
     return "Use at least 12 characters for your password.";
   return field.validity.valid ? "" : "Check this value and try again.";
 }

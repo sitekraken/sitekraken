@@ -37,6 +37,35 @@ class ServiceTests(unittest.TestCase):
         ).json()["id"]
         cls.path = "/collect/" + cls.key
 
+    def test_bounce(self):
+        key = self.http.put(
+            "/api/sites/new", headers=self.admin, json=self.config
+        ).json()["id"]
+        path = "/collect/" + key
+
+        def signal(kind, tab, landing="/"):
+            return {"kind": kind, "tab": tab * 24, "path": landing}
+
+        events = [
+            signal("visit", "a"),
+            signal("visit", "a"),
+            signal("visit", "b", "/docs"),
+            signal("engaged", "b"),
+            signal("engaged", "c"),
+        ]
+        self.assertEqual(
+            self.http.post(path, headers=self.origin, json=events).status_code, 202
+        )
+        time.sleep(11)
+        report = self.http.get("/api/report/" + key, headers=self.admin).json()
+        self.assertEqual(
+            [(r["visits"], r["bounces"]) for r in report["bounce_days"]], [(2, 1)]
+        )
+        self.assertEqual(
+            {r["label"]: r["bounces"] for r in report["landings"]}, {"/": 1, "/docs": 0}
+        )
+        self.assertEqual(report["total"][0]["views"], 0)
+
     def test_access(self):
         self.assertEqual(self.http.get("/api/sites").status_code, 401)
         self.assertEqual(self.http.get("/internal/reports").status_code, 404)

@@ -1,0 +1,16 @@
+FROM clickhouse/clickhouse-server:25.8 AS clickhouse
+FROM python:3.13-slim-trixie
+WORKDIR /srv
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt && mkdir /data && chown 10001 /data
+RUN mkdir -p /etc/postgresql-common && echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-17 valkey-server nginx-light tini && rm -rf /var/lib/apt/lists/*
+COPY --from=clickhouse /usr/bin/clickhouse /usr/bin/clickhouse
+ENV PATH="/usr/lib/postgresql/17/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=8080
+COPY nginx.conf .
+COPY standalone standalone
+COPY app app
+RUN sed -i 's/<html lang="en">/<html lang="en" data-registration-key>/' app/static/index.html
+EXPOSE 8080
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=15s --timeout=5s --start-period=90s CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/health',timeout=4)"
+ENTRYPOINT ["/usr/bin/tini","--","python","-m","standalone.run"]

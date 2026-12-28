@@ -40,6 +40,16 @@ export function sample(n) {
     }));
   return {
     series,
+    bounce_days: series.map(({ day, views }, i) => ({
+      label: day,
+      visits: Math.round(views * 0.6),
+      bounces: Math.round(views * (0.22 + 0.045 * Math.sin(i))),
+    })),
+    landings: ["/", "/pricing", "/docs", "/blog"].map((label, i) => ({
+      label,
+      visits: n * [280, 185, 138, 85][i],
+      bounces: n * [103, 61, 44, 39][i],
+    })),
     total: [
       { views, visitors: Math.round(views * 0.44), pages: 126, countries: 12 },
     ],
@@ -132,7 +142,29 @@ function bars(rows, dimension) {
     "</div>"
   );
 }
+export function bounceRate(rows = []) {
+  let visits = 0,
+    bounces = 0;
+  for (const row of rows) {
+    visits += row.visits;
+    bounces += row.bounces;
+  }
+  return visits ? ((100 * bounces) / visits).toFixed(1) + "%" : "—";
+}
+function landingReport(rows = []) {
+  const body = rows
+    .map(
+      (r) =>
+        `<tr><td>${esc(r.label)}</td><td>${fmt(r.visits)}</td><td>${fmt(r.bounces)}</td><td>${bounceRate([r])}</td></tr>`,
+    )
+    .join("");
+  return `<article class="wide"><h2>Bounce rate by landing page</h2>${body ? `<div class="table-wrap"><table class="landings"><thead><tr><th>Landing page</th><th>Visits</th><th>Bounces</th><th>Bounce rate</th></tr></thead><tbody>${body}</tbody></table></div>` : "<p>No eligible visits in this period.</p>"}</article>`;
+}
+export function peakViews(data) {
+  return Math.max(0, ...data.series.map((day) => day.views));
+}
 export function chart(data, n, width) {
+  const showVisitors = Boolean(data.cookies);
   const points = dates(n).map(
     (day) =>
       data.series.find((x) => x.day === day) || { day, views: 0, visitors: 0 },
@@ -142,18 +174,31 @@ export function chart(data, n, width) {
   const top = Math.max(4, ...points.map((x) => x.views)),
     step = 10 ** Math.floor(Math.log10(top / 4));
   const max = 4 * step * Math.ceil(top / 4 / step);
-  const x = (i) => 48 + ((w - 70) * i) / (n - 1),
+  const x = (i) => 48 + ((w - 94) * i) / (n - 1),
     y = (v) => h - (h * v) / max;
   const line = (k) =>
     points.map((p, i) => (i ? "L" : "M") + x(i) + " " + y(p[k])).join(" ");
   const labels = Math.min(n, Math.floor(w / 84));
-  return `<div class="legend"><i></i>Page views<i class="secondary"></i>Cookie visitors</div>
-  <svg class="chart" viewBox="0 -10 ${w} 264" role="img" aria-label="Daily page views and cookie visitors">
+  const byDay = new Map(data.bounce_days?.map((r) => [r.label, r]));
+  const rates = points.map((p) => byDay.get(p.day));
+  const trend = rates
+    .map((r, i) =>
+      r?.visits
+        ? `${rates[i - 1]?.visits ? "L" : "M"}${x(i)} ${h * (1 - r.bounces / r.visits)}`
+        : "",
+    )
+    .join(" ");
+  const bounce = byDay.size
+    ? `<path d="${trend}" fill="none" stroke="#8950d4" stroke-width="2.5"/>${rates.map((r, i) => (r?.visits && !rates[i - 1]?.visits && !rates[i + 1]?.visits ? `<circle cx="${x(i)}" cy="${h * (1 - r.bounces / r.visits)}" r="3" fill="#8950d4"/>` : "")).join("")}${[0, 50, 100].map((v) => `<text x="${w - 39}" y="${h * (1 - v / 100) + 4}">${v}%</text>`).join("")}`
+    : "";
+  return `<div class="legend"><i></i>Page views${showVisitors ? '<i class="secondary"></i>Cookie visitors' : ""}${bounce ? '<i style="background:#8950d4"></i>Bounce rate' : ""}</div><small>Peak daily views · ${fmt(peakViews(data))}</small>
+  <svg class="chart" viewBox="0 -10 ${w} 264" role="img" aria-label="Daily page views${bounce ? " and bounce rate" : ""}${showVisitors ? " and cookie visitors" : ""}">
   <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="var(--views)" stop-opacity=".2"/><stop offset="1" stop-color="var(--views)" stop-opacity="0"/></linearGradient></defs>
-  ${[0, 1, 2, 3, 4].map((i) => `<path stroke="#e6e6e6" stroke-dasharray="4 4" d="M48 ${(h * i) / 4}H${w - 22}"/><text y="${(h * i) / 4 + 4}">${fmt((max * (4 - i)) / 4)}</text>`).join("")}
+  ${[0, 1, 2, 3, 4].map((i) => `<path stroke="#e6e6e6" stroke-dasharray="4 4" d="M48 ${(h * i) / 4}H${w - 46}"/><text y="${(h * i) / 4 + 4}">${fmt((max * (4 - i)) / 4)}</text>`).join("")}
   <path fill="url(#shade)" d="${line("views")} V220 H48Z"/>
-  <path d="${line("visitors")}" fill="none" stroke="var(--visitors)" stroke-width="2" stroke-dasharray="5 4"/>
+  ${showVisitors ? `<path d="${line("visitors")}" fill="none" stroke="var(--visitors)" stroke-width="2" stroke-dasharray="5 4"/>` : ""}
   <path d="${line("views")}" fill="none" stroke="var(--views)" stroke-width="2.5" stroke-linejoin="round"/>
+  ${bounce}
   ${Array.from({ length: labels }, (_, j) =>
     Math.round((j * (n - 1)) / (labels - 1)),
   )
@@ -162,7 +207,7 @@ export function chart(data, n, width) {
         `<text x="${x(i)}" text-anchor="middle" y="246">${date(points[i].day)}</text>`,
     )
     .join("")}
-  ${points.map((p, i) => `<rect x="${x(i) - (w - 70) / n / 2}" width="${(w - 70) / n}" height="220" fill="transparent"><title>${date(p.day)} · ${fmt(p.views)} views · ${fmt(p.visitors)} cookie visitors</title></rect>`).join("")}</svg>`;
+  ${points.map((p, i) => `<rect x="${x(i) - (w - 94) / n / 2}" width="${(w - 94) / n}" height="220" fill="transparent"><title>${date(p.day)} · ${fmt(p.views)} views${showVisitors ? ` · ${fmt(p.visitors)} cookie visitors` : ""}${rates[i] ? " · " + bounceRate([rates[i]]) + " bounce rate" : ""}</title></rect>`).join("")}</svg>`;
 }
 export function render(data, n, overviewOnly = false) {
   const t = data.total[0],
@@ -171,7 +216,7 @@ export function render(data, n, overviewOnly = false) {
   const card = (title, body) => `<article><h2>${title}</h2>${body}</article>`;
   return `<article class="hero wide"><div class="metrics">${[
     ["mouse-pointer-2", "Page views", t.views],
-    ["users", "Cookie visitors", t.visitors],
+    ["chart-no-axes-combined", "Bounce rate", bounceRate(data.bounce_days)],
     ["files", "Distinct pages", t.pages],
     ["globe", "Countries", t.countries],
   ]
@@ -209,6 +254,7 @@ export function render(data, n, overviewOnly = false) {
       .join("")}</div><div class="scale">Less <i></i> More</div>`,
   )}
   ${card("Devices", bars(data.device, "device"))}
+  ${landingReport(data.landings)}
   ${clickReport(data.clicks)}
   ${overviewOnly ? "" : extraReports(data)}`;
 }

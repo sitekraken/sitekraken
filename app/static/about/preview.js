@@ -1,4 +1,4 @@
-import { sample, chart, world } from "../charts.js";
+import { sample, chart, world, bounceRate } from "../charts.js";
 const $ = (selector) => document.querySelector(selector);
 const jump = $(".jump");
 const anchors = Array.from(jump.querySelectorAll("a"));
@@ -43,11 +43,11 @@ function draw() {
 function show(n) {
   days = n;
   data = sample(n);
-  const { views, visitors, pages, countries } = data.total[0];
+  const { views, pages, countries } = data.total[0];
   $("#totals").replaceChildren();
   for (const [title, value] of Object.entries({
     "Page views": views,
-    "Cookie visitors": visitors,
+    "Bounce rate": bounceRate(data.bounce_days),
     "Distinct pages": pages,
     Countries: countries,
   })) {
@@ -84,16 +84,14 @@ for (const [code, path] of world) {
 }
 $("#cookie-example").onchange = (e) =>
   ($("#cookie-state").textContent = e.target.checked
-    ? "A returning browser could be recognized after consent. This preview stores nothing."
-    : "Cookie-free page views. This preview stores nothing.");
+    ? "A returning browser could be recognized after consent."
+    : "Cookie-free page views.");
 const ratings = document.querySelectorAll("#rating button");
 for (const button of ratings) {
   button.setAttribute("aria-pressed", "false");
   button.onclick = () => {
     for (const item of ratings)
       item.setAttribute("aria-pressed", item === button);
-    $("#rating-note").textContent =
-      "You selected " + button.textContent + " out of 5. Nothing was sent.";
   };
 }
 for (const button of document.querySelectorAll("[data-mode]")) {

@@ -8,14 +8,18 @@ export const reports = {
     "Tabs that signaled activity within the last 90 seconds. Visible tabs send periodic updates. One person can open multiple tabs. This count refreshes every 10 seconds and ignores the date filter.",
   "Page views":
     "Every recorded page load, refresh or tracked route change counts once. One visitor can generate many views.",
-  "Cookie visitors":
-    "Estimated distinct visitor cookies across the selected period. Visits without an ID are excluded. Clearing cookies or using another browser can count the same person again.",
+  "Bounce rate":
+    "The share of eligible visits with no engagement. A visit becomes engaged after 10 seconds in a visible tab, a different page path, a tracked link or button click, or scrolling halfway down the scrollable distance. Refreshing the same path alone does not qualify. A dash means no eligible visits. Recent visits can change the rate.",
+  "Bounce rate by landing page":
+    "The 20 most visited entry paths. Bounces divided by visits gives each path’s bounce rate. Each visit counts once on the UTC day it started. Visits need tab storage and appear after 10 seconds.",
+  "Peak daily views":
+    "The most page views recorded in a single UTC day during this period. Repeat views count. No cookies are required.",
   "Distinct pages":
     "Estimated number of different recorded URL paths. Two visits to /plans with different query strings or fragments count as one page.",
   Countries:
     "The headline estimates how many different countries appeared, excluding Unknown. The ranked list counts page views per country. Both use browser time zones, which may be ambiguous or inaccurate.",
   "Traffic over time":
-    "Blue shows daily page views. Orange shows distinct cookie visitors each day. A returning visitor can appear on multiple days, so adding daily visitors can exceed the period total. Today is incomplete.",
+    "Blue shows daily page views. Purple shows bounce rate on the right axis. Gaps mean no eligible visits. Peak daily views is the busiest UTC day’s view count. When visitor recognition is enabled, orange shows distinct visitor cookies each day. A returning visitor can appear on multiple days, so adding daily visitors can exceed the period total. Today is incomplete.",
   "Top pages":
     "Up to 20 paths ranked by page views, including repeat visits. The longest bar represents the highest count.",
   Referrers:

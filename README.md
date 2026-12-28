@@ -4,6 +4,15 @@ SiteKraken is an **open-source website experience platform** you run on your own
 
 Cookies are off by default. You can also connect an AI assistant through MCP to ask questions about aggregate reports.
 
+## Choose a deployment
+
+| Option | Best for |
+| --- | --- |
+| [Docker Compose](#1-start-sitekraken) | A server where you can manage and scale services separately |
+| [Standalone](docs/standalone.md) | One Docker container or one paid Render web service with a persistent disk |
+
+Both options run the same application. Standalone users can skip the Compose steps below and follow the [standalone guide](docs/standalone.md).
+
 ## 1. Start SiteKraken
 
 Install Git, Docker with the Compose plugin, and OpenSSL. Docker runs the app and its databases. The dashboard is already built.
@@ -78,7 +87,8 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 | --- | --- |
 | No visitors | Match the exact website address in allowed origins. `localhost` and `127.0.0.1` are different. |
 | No page views | Check whether the browser blocked the script or has Global Privacy Control or Do Not Track enabled. |
-| Page views but no cookie visitors | This is expected when cookies are off. Refreshing a page adds a view. |
+| What does Bounce rate mean? | The percentage of visits without 10 seconds of visible time, a second path, a tracked click or a halfway scroll. It uses tab storage and works with cookies off. |
+| What does Peak daily views mean? | The busiest UTC day in the selected period, measured in page views. It works without cookies. |
 | Dashboard won't open | Run `docker compose ps` and check the [health endpoint](http://127.0.0.1:8140/health). |
 | Reports stopped updating | Run `docker compose logs --tail 50 worker` to check event processing. |
 

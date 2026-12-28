@@ -41,10 +41,15 @@ body {
   padding: clamp(38px, 5vw, 84px) 0 28px;
 }
 .hero .category {
-  margin-top: 14px;
-  font-size: clamp(14px, 1.3vw, 18px);
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px auto 0;
+  padding: 7px 17px;
+  border-radius: 999px;
+  background: #e5f1ff;
+  color: #174993;
+  font-size: clamp(12px, 3.55vw, 16px);
   font-weight: 600;
-  color: #454b55;
 }
 .hero h1,
 .chapter h2,
@@ -417,7 +422,7 @@ body {
   margin-right: 10px;
 }
 #rating {
-  margin: 24px 0;
+  margin-top: 24px;
   gap: 8px;
 }
 #rating button {

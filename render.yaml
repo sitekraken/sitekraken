@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: sitekraken
+    runtime: docker
+    dockerfilePath: ./Dockerfile.standalone
+    plan: pro
+    numInstances: 1
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    disk:
+      name: sitekraken-data
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: REGISTRATION_KEY
+        generateValue: true
+      - key: MCP_TOKEN
+        generateValue: true

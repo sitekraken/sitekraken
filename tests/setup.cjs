@@ -81,6 +81,14 @@ const assert = require("node:assert/strict");
       assert.equal(config.rating_scale, 5);
       await p.click("#close");
       await p.waitForSelector(".chart");
+      assert.equal(await p.locator(".metric b").nth(1).innerText(), "—");
+      await p
+        .getByRole("button", { name: "About Bounce rate", exact: true })
+        .waitFor();
+      assert.equal(
+        (await p.innerText(".legend")).includes("Cookie visitors"),
+        !skip,
+      );
       console.log(
         skip ? "Quick setup verified" : "Custom mobile setup verified",
       );

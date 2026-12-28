@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import os
 import secrets
 
 from argon2 import PasswordHasher
@@ -41,8 +42,19 @@ async def session(uid):
     return {"token": token}
 
 
+class Registration(Credentials):
+    registration_key: str = Field(default="", max_length=256)
+
+
 @router.post("/api/register")
-async def register(data: Credentials):
+async def register(data: Registration):
+    expected = os.getenv("REGISTRATION_KEY")
+    if expected and not secrets.compare_digest(
+        expected.encode(), data.registration_key.encode()
+    ):
+        raise HTTPException(
+            400, "Enter the registration key provided by the server operator."
+        )
     async with slots:
         encoded = await asyncio.to_thread(hasher.hash, data.password)
     async with store.pool.acquire() as db, db.transaction():

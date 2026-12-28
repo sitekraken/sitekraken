@@ -90,6 +90,14 @@ docker compose ps</pre>
           widgets.
         </p>
         <p>
+          Bounce rate uses a random visit ID in session storage, even with
+          cookies off. It resets after 30 minutes away from the tab. The ID
+          links only the visit start and first engagement signal. Raw signals
+          follow the 90-day event retention period. With both cookie recognition
+          and the built-in banner enabled, measurement waits for Allow. Browsers
+          blocking session storage are excluded.
+        </p>
+        <p>
           To reopen the built-in banner from a privacy link, run this after the
           tracker loads.
         </p>
@@ -228,9 +236,8 @@ docker compose up -d --build</pre>
         <div id="glossary"></div>
         <h2 id="hosting">Hosting options</h2>
         <p>
-          Use a static site for the public product tour. Use Docker Compose or
-          private Render services for real tracking. Give each a separate
-          hostname.
+          Use a static site for the public product tour. Use Docker Compose or a
+          Render web service for real tracking. Give each a separate hostname.
         </p>
         <h3>Render Static Site</h3>
         <ol>
@@ -298,7 +305,20 @@ docker compose up -d --build</pre>
           with your public HTTPS origin. Keep the console behind the tunnel.
           Back up the sites, events and stream volumes and verify recovery.
         </p>
-        <h3>Render for the full application</h3>
+        <h3>Render with one container</h3>
+        <p>
+          For a small installation, create a Render Blueprint from the
+          repository’s <code>render.yaml</code>. Review the paid plan and disk
+          cost before deploying. It uses <code>Dockerfile.standalone</code> with
+          one instance and a persistent disk at <code>/data</code>.
+        </p>
+        <p>
+          Open the service URL, choose Register and enter the generated
+          <code>REGISTRATION_KEY</code> from the Render environment alongside
+          your own email and password. Share the key privately with anyone you
+          authorize to create an account. Back up your disk before upgrades.
+        </p>
+        <h3>Render with separate services</h3>
         <p>
           This is a multi-service deployment. Budget for
           <a href="https://render.com/docs/disks">persistent disks</a> and

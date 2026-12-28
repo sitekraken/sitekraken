@@ -86,7 +86,7 @@ async def sql(query, body=b"", **params):
 
 async def report(site_id, days, feedback=False):
     journeys = feedback and (await site(site_id)).get("journeys", False)
-    key = f"report:v6:{int(journeys)}:{site_id}:{days}:{int(feedback)}:{datetime.now(UTC).date()}"
+    key = f"report:v7:{int(journeys)}:{site_id}:{days}:{int(feedback)}:{datetime.now(UTC).date()}"
     if cached := await state.get(key):
         return json.loads(cached)
     start = time.monotonic()
@@ -104,6 +104,19 @@ async def report(site_id, days, feedback=False):
         return [json.loads(line) for line in result.text.splitlines()]
 
     queries = {
+        # Pair only visit signals. Duplicate delivery and orphan engagements
+        # cannot increase the denominator or create negative bounce counts.
+        "bounce": """SELECT dim.1 AS dimension, dim.2 AS label,
+            count() AS visits, countIf(active=0) AS bounces FROM (
+                SELECT target, minIf(ts,kind='visit') AS started,
+                    argMinIf(path,ts,kind='visit') AS landing,
+                    countIf(kind='engaged') AS active FROM events """
+        + where
+        + """ AND kind IN ('visit','engaged')
+                GROUP BY target HAVING countIf(kind='visit')>0 AND started <= now()-10
+            ) ARRAY JOIN [('day',toString(toDate(started))),('landing',landing)] AS dim
+            GROUP BY dimension,label ORDER BY visits DESC,label LIMIT 90 BY dimension
+            SETTINGS max_bytes_before_external_group_by=100000000""",
         "series": "SELECT toDate(ts) day,sum(n) views,uniqMerge(visitors) visitors FROM hourly "
         + where
         + " GROUP BY day ORDER BY day",
@@ -146,6 +159,9 @@ async def report(site_id, days, feedback=False):
     data = dict(
         zip(queries, await asyncio.gather(*(rows(q) for q in queries.values())))
     )
+    bounce = data.pop("bounce")
+    data["bounce_days"] = [r for r in bounce if r["dimension"] == "day"]
+    data["landings"] = [r for r in bounce if r["dimension"] == "landing"][:20]
     if journeys:
         grouped = {}
         for step in data.pop("steps"):

@@ -152,7 +152,95 @@
       return false;
     }
   }
+  // Send only the start and first engagement. Keep elapsed time in the tab.
+  const visitKey = prefix + "_visit";
+  let visit, visibleSince, engagementTimer;
+  function saveVisit() {
+    try {
+      sessionStorage.setItem(visitKey, JSON.stringify(visit));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function pauseVisit() {
+    clearTimeout(engagementTimer);
+    if (!visit || visibleSince == null) return;
+    visit.elapsed += performance.now() - visibleSince;
+    visibleSince = null;
+    visit.last = Date.now();
+    saveVisit();
+  }
+  function engage() {
+    if (!visit || visit.active || !canTrack()) return;
+    visit.active = true;
+    pauseVisit();
+    saveVisit();
+    record({ kind: "engaged", tab: visit.id, path: "/" });
+  }
+  function syncVisit() {
+    if (!canTrack()) {
+      clearTimeout(engagementTimer);
+      visit = visibleSince = null;
+      pending = pending.filter((e) => !["visit", "engaged"].includes(e.kind));
+      try {
+        sessionStorage.removeItem(visitKey);
+      } catch {}
+      return;
+    }
+    if (document.hidden) return;
+    pauseVisit();
+    try {
+      visit = JSON.parse(sessionStorage.getItem(visitKey));
+    } catch {
+      visit = null;
+    }
+    const now = Date.now();
+    if (
+      !visit ||
+      !/^[a-f0-9]{24}$/.test(visit.id) ||
+      now - visit.last >= 1800000
+    ) {
+      visit = {
+        id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join(""),
+        landing: normalize({}).path,
+        last: now,
+        elapsed: 0,
+        active: false,
+      };
+      if (!saveVisit()) {
+        visit = null;
+        return;
+      }
+      record({ kind: "visit", tab: visit.id });
+    }
+    visibleSince = performance.now();
+    if (visit.active) return;
+    if (visit.landing !== normalize({}).path || visit.elapsed >= 10000)
+      engage();
+    else engagementTimer = setTimeout(engage, 10000 - visit.elapsed);
+  }
+  window.addEventListener("sitekraken:view", syncVisit);
+  window.addEventListener("pagehide", pauseVisit);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) syncVisit();
+  });
+  document.addEventListener("visibilitychange", () =>
+    document.hidden ? pauseVisit() : syncVisit(),
+  );
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!visit || visit.active || document.hidden) return;
+      const distance = document.documentElement.scrollHeight - innerHeight;
+      if (distance > 0 && scrollY >= distance / 2) engage();
+    },
+    { passive: true },
+  );
   async function updateJourney() {
+    syncVisit();
     if (!config.journeys || privateMode) return;
     if (!canTrack()) {
       journey?.stop();
@@ -210,6 +298,7 @@
       if (!link && event.type === "auxclick") return;
       if (!canTrack()) return;
       const label = control.dataset.skLabel || control.id;
+      engage();
       const click = {
         kind: link ? "link" : "button",
         target: /^[A-Za-z0-9 _.-]{1,64}$/.test(label) ? label : "Unlabeled",
