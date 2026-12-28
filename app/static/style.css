@@ -37,9 +37,12 @@ button,
 header .row {
   min-height: 74px;
 }
-strong {
+header strong {
+  color: #16171a;
   font-size: 21px;
-  letter-spacing: -1px;
+  font-weight: 700;
+  line-height: 1.58;
+  letter-spacing: -0.01em;
 }
 .spacer {
   flex: 1;
@@ -218,9 +221,13 @@ footer {
 .plot {
   padding: 22px 26px 16px;
 }
-.legend + small { display:block; margin:0 0 16px; color:#575757; }
+.legend + small {
+  display: block;
+  margin: 0 0 16px;
+  color: #575757;
+}
 .legend {
-  flex-wrap:wrap;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -367,8 +374,9 @@ input[type="checkbox"] {
   .slash {
     display: none;
   }
-  strong {
-    font-size: 17px;
+  header strong {
+    font-size: 18px;
+    gap: 5px;
   }
   select#sites {
     max-width: 36vw;
@@ -403,11 +411,15 @@ input[type="checkbox"] {
 .appearance {
   border: 1px solid #ddd;
   border-radius: 12px;
-  margin: 16px 0;
-  padding: 14px;
+  margin: 30px 0 20px;
+  padding: 16px clamp(14px, 3vw, 24px) 22px;
   min-width: 0;
 }
+.appearance .row {
+  gap: 14px;
+}
 .appearance legend {
+  font-weight: 600;
   padding: 0 6px;
   color: #555;
 }
@@ -437,11 +449,63 @@ input[type="checkbox"] {
 .appearance img[src^="/"] {
   filter: invert(1);
 }
-.appearance small {
+.icon-drop {
+  position: relative;
+  margin-top: 22px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 12px;
+  text-align: center;
+  border-radius: 14px;
+  border: 2px dotted #a9b2c0;
+  background: #fafbfc;
+  font-size: 14px;
+  cursor: pointer;
+}
+.icon-drop input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.icon-drop input::file-selector-button {
+  cursor: pointer;
+}
+.icon-drop svg {
+  margin-bottom: 5px;
+}
+.icon-drop b {
+  color: #164fc9;
+}
+.icon-drop .icon-help,
+.icon-status {
+  font-size: 13px;
+  color: #606978;
+}
+.icon-status:not(:empty) {
   display: block;
-  background: none;
-  padding: 8px 0 0;
-  color: #616161;
+  overflow-wrap: anywhere;
+  margin-top: 10px;
+}
+.icon-drop:hover,
+.icon-drop.dragging,
+.icon-drop:focus-within {
+  border-color: #245fe3;
+  background: #eff5ff;
+}
+.icon-drop:focus-within {
+  outline: 2px solid #245fe3;
+  outline-offset: 3px;
+}
+.icon-drop:has([aria-invalid="true"]) {
+  border-color: #b3261e;
+}
+.appearance .reset-icon {
+  font-size: 13px;
+  padding: 0 10px;
 }
 dialog[open] {
   display: flex;
@@ -567,10 +631,105 @@ dialog .picker {
   width: auto;
   margin: 0;
 }
-#switchAuth {
+/* Account access */
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 32px 16px;
+  background: #f6f7f9;
+}
+.auth-card {
+  background: white;
+  padding: clamp(24px, 5vw, 40px);
+  width: min(100%, 420px);
+  border-radius: 18px;
+  border: 1px solid #e1e4e9;
+  box-shadow: 0 8px 30px #17213b09;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 30px;
+}
+.auth-brand img {
+  width: 40px;
+}
+.auth-card h1 {
+  font-size: 25px;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.auth-card p {
+  color: #555d69;
+  line-height: 1.5;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.auth-card > p {
+  text-align: center;
+  font-size: 14px;
+}
+.auth-card form {
+  margin-top: 26px;
+}
+.auth-card label {
+  display: block;
+  margin-top: 18px;
+  font-weight: 550;
+}
+.auth-card input {
+  min-height: 46px;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 10px 12px;
+}
+.auth-card input:focus {
+  outline: 2px solid #245fe3;
+  outline-offset: 1px;
+}
+.auth-password {
+  position: relative;
+}
+.auth-password input {
+  padding-right: 68px;
+}
+.auth-password button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
   border: 0;
-  margin-top: 12px;
-  color: var(--views);
+  font-size: 13px;
+  color: #345177;
+  background: transparent;
+}
+.auth-card .black {
+  width: 100%;
+  justify-content: center;
+  height: 46px;
+  margin-top: 24px;
+  font-size: 16px;
+}
+.auth-switch {
+  border: 0;
+  color: #164fc9;
+  margin: 16px auto 0;
+  white-space: normal;
+  height: auto;
+  padding: 8px;
+}
+.auth-switch:hover {
+  background: none;
+  text-decoration: underline;
+}
+.auth-card .field-error:empty {
+  display: none;
 }
 #create {
   margin-top: 18px;
@@ -599,6 +758,8 @@ dialog .picker {
   align-items: start;
 }
 .workspace nav {
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
   position: sticky;
   top: 20px;
   display: grid;
@@ -628,9 +789,36 @@ dialog .picker {
   margin-bottom: 20px;
   scroll-margin-top: 20px;
 }
-#siteForm article:target {
-  border-color: #999;
+.workspace nav a[aria-current="location"] {
+  background: #e8efff;
+  color: #164fc9;
+  font-weight: 600;
 }
+#siteForm article.active-section > h2 {
+  color: #164fc9;
+}
+#team-content form {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+#team-content button.black {
+  justify-self: start;
+}
+#team-content [role="alert"]:empty {
+  display: none;
+}
+#siteForm .member .picker {
+  width: auto;
+  margin: 0;
+}
+#team .member span {
+  min-width: 120px;
+}
+#siteForm #team {
+  margin-top: 24px;
+}
+
 #siteForm article > label {
   display: block;
   margin-top: 20px;
@@ -666,10 +854,18 @@ dialog .picker {
   .workspace {
     display: block;
   }
+  .workspace:not(.wizard) nav {
+    top: 0;
+    z-index: 4;
+    background: #fafafa;
+    white-space: nowrap;
+    padding: 10px 0;
+  }
+  .workspace:not(.wizard) #siteForm article {
+    scroll-margin-top: 74px;
+  }
   .workspace nav {
     display: flex;
-    flex-wrap: wrap;
-    position: static;
     margin-bottom: 16px;
   }
   .workspace nav a {
@@ -709,8 +905,12 @@ td:last-child {
   color: var(--countries);
   font-weight: 600;
 }
-.landings td:first-child { overflow-wrap:anywhere; }
-.landings td:last-child { color:#7941ba; }
+.landings td:first-child {
+  overflow-wrap: anywhere;
+}
+.landings td:last-child {
+  color: #7941ba;
+}
 .clicks {
   min-width: 620px;
 }
@@ -1014,6 +1214,7 @@ header a {
 }
 @media (max-width: 740px) {
   .wizard nav {
+    position: static;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
   }

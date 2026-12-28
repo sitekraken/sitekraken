@@ -25,31 +25,7 @@
         ><a class="demo-link" href="/about/">About SiteKraken</a>
       </div>
     </header>
-    <main class="wrap">
-      <div class="row demo-note">
-        <span><b>Acme Corp</b> · Sample data</span
-        ><small id="badge" class="live">18 live viewers</small>
-      </div>
-      <div class="row heading">
-        <h1>Overview</h1>
-        <div class="spacer"></div>
-        <label class="range"
-          ><img src="/calendar-days.svg" alt="" /><select
-            aria-label="Date range"
-            id="days"
-          >
-            <option value="7">Last 7 days</option>
-            <option value="30" selected>Last 30 days</option>
-            <option value="90">Last 90 days</option>
-          </select></label
-        >
-      </div>
-      <div id="reports"></div>
-      <footer>
-        Sample dashboard · All times UTC ·
-        <a href="/docs/#reports">Report guide</a>
-      </footer>
-    </main>
+    <div id="demo"></div>
     <dialog aria-labelledby="title">
       <div class="row">
         <h2 id="title"></h2>
@@ -58,6 +34,7 @@
         </button>
       </div>
       <div id="content"></div>
+      <p id="error" role="alert"></p>
     </dialog>
   </body>
 </html>

@@ -74,60 +74,218 @@ export function sample(n) {
     feedback: [],
   };
 }
-export function demoData(n) {
+export function demoData(n, history) {
   const data = sample(n);
-  const stamp = data.series.at(-1).day + " 10:15";
-  const path = "/pricing",
-    section = "Plans",
-    target = "Start trial",
-    destination = "https://acme.example/trial";
-  const count = (k) => Math.round(n * k);
-  data.clicks = [
-    {
-      kind: "link",
-      target: "Compare plans",
-      path: "/",
-      destination: "https://acme.example/pricing",
-      hits: count(23),
-    },
-    { kind: "button", path, target, destination, hits: count(12) },
+  const originalViews = data.total[0].views;
+  data.cookies = true;
+  if (history) {
+    data.series = history
+      .slice(-n)
+      .map(({ day, views }, i) => ({
+        day,
+        views,
+        visitors: Math.round(views * (0.58 + 0.05 * Math.cos(i))),
+      }));
+    data.total[0].views = data.series.reduce((sum, d) => sum + d.views, 0);
+    data.total[0].visitors = Math.round(data.total[0].views * 0.44);
+    data.bounce_days = data.series.map(({ day, views }, i) => ({
+      label: day,
+      visits: Math.round(views * 0.61),
+      bounces: Math.round(views * (0.22 + 0.045 * Math.sin(i))),
+    }));
+  }
+  const scale = data.total[0].views / 1500;
+  const count = (k) => Math.round(k * scale);
+  const stamp = (i) =>
+    data.series.at(-1 - Math.floor(i / 2)).day +
+    " " +
+    (i % 2 ? "08:12" : "14:35");
+  const pages = [
+    "/",
+    "/pricing",
+    "/docs",
+    "/features",
+    "/blog",
+    "/trial",
+    "/integrations",
+    "/contact",
+    "/docs/setup",
+    "/customers",
+    "/support",
+    "/security",
   ];
-  data.widgets = [
-    ["accessibility", "Opened", 8],
-    ["accessibility", "Reset all", 1],
-    ["enabled", "Large text", 5],
-    ["disabled", "Large text", 2],
-    ["retained", "Large text", 3],
-    ["feedback_widget", "Opened", 6],
-    ["feedback_widget", "Submitted", 2],
-  ].map(([kind, label, k]) => ({ kind, label, n: count(k) }));
-  data.actions = [
-    { path, kind: "section", target: section, n: count(180) },
-    { path, kind: "button", target, section, depth: 68, n: count(12) },
-    ...[50, 75, 100].map((mark) => ({
-      kind: "scroll",
-      path,
-      target: String(mark),
-      n: count(190 - mark),
-    })),
-  ];
-  data.journeys = [
+  const breakdown = (labels, weights) =>
+    labels.map((label, i) => ({ label, n: count(weights[i] * 15) }));
+  data.path = breakdown(pages, [27, 18, 13, 10, 8, 6, 5, 4, 3, 2.5, 2, 1.5]);
+  data.ref = breakdown(
     [
-      { ts: stamp, path: "/", kind: "view", depth: 34 },
-      { path, kind: "view", depth: 40 },
-      { kind: "section", path, target: section, depth: 58 },
-      { kind: "button", target, path, destination, section, depth: 68 },
+      "Direct",
+      "google.com",
+      "github.com",
+      "linkedin.com",
+      "reddit.com",
+      "news.ycombinator.com",
+      "bing.com",
+      "youtube.com",
     ],
+    [34, 29, 12, 8, 7, 5, 3, 2],
+  );
+  for (const key of ["device", "country"])
+    for (const row of data[key])
+      row.n = Math.round((row.n * data.total[0].views) / originalViews);
+  const entries = data.bounce_days.reduce((a, r) => a + r.visits, 0);
+  data.landings = pages.slice(0, 8).map((label, i) => {
+    const visits = Math.round(
+      entries * [0.31, 0.2, 0.15, 0.1, 0.08, 0.055, 0.04, 0.03][i],
+    );
+    return {
+      label,
+      visits,
+      bounces: Math.round(
+        visits * [0.33, 0.28, 0.38, 0.42, 0.59, 0.19, 0.36, 0.49][i],
+      ),
+    };
+  });
+  const links = [
+    ["/", "Compare plans", "/pricing", 53, "Plans", 68],
+    ["/", "Explore features", "/features", 44, "Product tour", 43],
+    ["/pricing", "Start trial", "/trial", 36, "Plan comparison", 72],
+    ["/docs", "Read setup guide", "/docs/setup", 30, "Quick start", 47],
+    ["/features", "View integrations", "/integrations", 25, "Integrations", 81],
+    ["/pricing", "Talk to sales", "/contact", 20, "Enterprise", 91],
+    [
+      "/blog",
+      "Read customer stories",
+      "/customers",
+      17,
+      "Related articles",
+      89,
+    ],
+    ["/docs/setup", "Get support", "/support", 11, "Troubleshooting", 96],
+    ["/integrations", "View security", "/security", 8, "Permissions", 63],
+    ["/trial", "Create workspace", "", 6, "Account details", 83],
   ];
+  data.clicks = links.map(([path, target, to, hits], i) => ({
+    path,
+    target,
+    destination: to ? "https://acme.example" + to : "",
+    hits: count(hits),
+    kind: [2, 5, 9].includes(i) ? "button" : "link",
+  }));
+  data.widgets = [];
+  function widget(kind, label, k) {
+    data.widgets.push({ kind, label, n: count(k) });
+  }
+  widget("consent", "Allowed", 386);
+  widget("consent", "Declined", 142);
+  widget("accessibility", "Opened", 32);
+  widget("accessibility", "Closed", 29);
+  widget("accessibility", "Reset all", 4);
+  for (const [label, k] of [
+    ["Larger text", 17],
+    ["Dark contrast", 14],
+    ["Line height", 11],
+    ["Easy reading", 9],
+    ["Highlight links", 7],
+    ["Reduce motion", 6],
+    ["Reading guide", 4],
+    ["Letter spacing", 3],
+  ]) {
+    widget("enabled", label, k);
+    widget("disabled", label, k * 0.28);
+    widget("retained", label, k * 0.67);
+  }
+  for (const [label, k] of [
+    ["Opened", 19],
+    ["Rating clicked", 14],
+    ["Closed", 11],
+    ["Send clicked", 9],
+    ["Submitted", 8],
+    ["Done clicked", 7],
+  ])
+    widget("feedback_widget", label, k);
+  data.actions = data.clicks.flatMap(({ path, target, kind, hits }, i) => {
+    const [, , , k, section, depth] = links[i];
+    return [
+      { path, kind: "section", target: section, n: count(k * 3) },
+      { path, target, kind, section, depth, n: Math.round(hits * 0.68) },
+    ];
+  });
+  for (const [i, path] of pages.slice(0, 3).entries()) {
+    for (const mark of [25, 50, 75, 100])
+      data.actions.push({
+        path,
+        kind: "scroll",
+        target: String(mark),
+        n: count((300 - i * 80) * (1 - mark / 115)),
+      });
+  }
+  data.journeys = [
+    [0, 2, 9],
+    [3, 7],
+    [1, 4, 8],
+    [5],
+    [6],
+    [0, 5],
+    [1, 4],
+    [2, 9],
+    [3],
+    [8],
+  ].map((route, i) =>
+    route.flatMap((index) => {
+      const { path, target, kind, destination } = data.clicks[index];
+      const [, , , , section, depth] = links[index];
+      return [
+        { ts: stamp(i), path, kind: "page", depth: 21 },
+        { path, kind: "section", target: section, depth: depth - 5 },
+        { path, kind, target, destination, section, depth },
+      ];
+    }),
+  );
   data.feedback = [
-    {
-      ts: stamp,
-      path,
-      message: "The plan comparison made it easy to choose.",
-      rating: 5,
-      rating_scale: 5,
-    },
-  ];
+    [
+      "/pricing",
+      5,
+      "The comparison table made it easy to choose a plan for our team.",
+    ],
+    [
+      "/docs/setup",
+      4,
+      "The quick start worked. A screenshot of the last step would help.",
+    ],
+    [
+      "/trial",
+      2,
+      "I couldn’t find the invitation email. Could you add a resend button?",
+    ],
+    [
+      "/features",
+      5,
+      "The short product tour answered my questions without needing a call.",
+    ],
+    ["/integrations", 0, "Do you support syncing contacts with HubSpot?"],
+    [
+      "/docs",
+      3,
+      "Search found the right guide, but the examples are hard to read on mobile.",
+    ],
+    ["/", 5, "I really appreciate the larger text option."],
+    ["/support", 4, "The troubleshooting checklist fixed our setup issue."],
+    ["/contact", 3, "Please show the support hours next to the form."],
+    [
+      "/customers",
+      5,
+      "The agency case study helped me explain the product to my manager.",
+    ],
+    ["/blog", 0, "Could you offer an RSS feed for new articles?"],
+    ["/security", 4, "I found the data retention details I needed."],
+  ].map(([path, rating, message], i) => ({
+    ts: stamp(i),
+    path,
+    rating,
+    message,
+    rating_scale: 5,
+  }));
   return data;
 }
 function bars(rows, dimension) {

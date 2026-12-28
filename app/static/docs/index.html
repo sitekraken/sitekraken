@@ -44,10 +44,11 @@ sh setup.sh
 docker compose up -d --build
 docker compose ps</pre>
         <p>
-          Open <code>http://127.0.0.1:8140</code> on the Docker host. Choose
-          <b>Create owner account</b>. Enter <code>REGISTRATION_KEY</code> from
-          .env with an email and a password of at least 12 characters. The
-          <b>Add website</b> wizard opens automatically.
+          Open <code>http://127.0.0.1:8140</code> on the Docker host. The first
+          visit opens <b>Create owner account</b>. Enter
+          <code>REGISTRATION_KEY</code> from .env with an email and a password
+          of at least 12 characters. The <b>Add website</b> wizard opens
+          automatically.
         </p>
         <h2 id="install">Install the tracker</h2>
         <ol>
@@ -135,17 +136,18 @@ docker compose ps</pre>
         </p>
         <h2 id="team">Team and MCP</h2>
         <p>
-          Only the server owner can add websites or enable
-          <b>Server → Public registration</b>. By default, registration closes
-          after setup. Public accounts also need site invitations. If upgrading
-          a server with accounts, set <code>OWNER_EMAIL</code> to an existing
-          account you control and redeploy. This only applies until the owner is
-          assigned.
+          Only the owner can add websites. After initial setup, new accounts
+          require an invitation from a site admin. If upgrading a server with
+          accounts, set <code>OWNER_EMAIL</code> to an existing account you
+          control and redeploy. This only applies until the owner is assigned.
         </p>
         <p>
-          In Team, create a private invitation for a matching email. Admins can
-          change site settings and invite others. Viewers can read reports.
-          Links work once and expire after seven days.
+          In Settings → Team, create a private invitation for a matching email.
+          Admins can change site settings and invite others. Viewers can read
+          reports. Links work once and expire after seven days. Use the role
+          picker beside a member or pending invitation to switch between Admin
+          and Viewer. Changes save immediately. The original invitation link
+          and expiry date stay the same.
         </p>
         <p>
           Enable MCP only for sites you want to share with all holders of the
@@ -323,10 +325,11 @@ docker compose up -d --build</pre>
           one instance and a persistent disk at <code>/data</code>.
         </p>
         <p>
-          Open the service URL, choose <b>Create owner account</b> and enter the
-          generated <code>REGISTRATION_KEY</code> from the Render environment
-          alongside your own email and password. Keep the key private. Invite
-          teammates from Team. Back up your disk before upgrades.
+          Open the service URL. On the <b>Create owner account</b> page, enter
+          the generated <code>REGISTRATION_KEY</code> from the Render
+          environment alongside your own email and password. Keep the key
+          private. Invite teammates from Settings → Team. Back up your disk
+          before upgrades.
         </p>
         <h3>Render with separate services</h3>
         <p>

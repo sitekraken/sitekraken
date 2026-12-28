@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found · SiteKraken</title>
+    <link rel="icon" href="/logos/kraken-small.svg" />
+    <link rel="stylesheet" href="/public.css" />
+    <style>
+      body {
+        background: white;
+      }
+      main {
+        min-height: 95vh;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        padding: 36px 0;
+      }
+      .status {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: clamp(80px, 18vw, 144px);
+        font-weight: 700;
+        line-height: 1;
+      }
+      .status img {
+        width: 0.92em;
+        height: auto;
+        margin: 0 0.05em;
+      }
+      h1 {
+        margin: 24px 0 0;
+        letter-spacing: -0.018em;
+      }
+      p {
+        color: #51545c;
+        margin: 14px auto 28px;
+        max-width: 38ch;
+      }
+      .links {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 20px;
+      }
+      .links .primary {
+        border-radius: 30px;
+        padding: 12px 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="status" aria-label="404" role="img">
+        4<img src="/logos/kraken.svg" alt="" width="128" height="128" />4
+      </div>
+      <h1>Page not found</h1>
+      <p>This page may have moved or the link may be incorrect.</p>
+      <div class="links">
+        <a class="primary" href="/">Go to SiteKraken</a>
+        <a href="/docs/">Read the docs</a>
+      </div>
+    </main>
+  </body>
+</html>

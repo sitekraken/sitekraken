@@ -39,22 +39,22 @@ class ServiceTests(unittest.TestCase):
         ).json()["id"]
         cls.path = "/collect/" + cls.key
         email = secrets.token_hex(10) + "@example.org"
-        try:
-            cls.http.put(
-                "/api/registration",
-                headers=cls.admin,
-                json={"public_registration": True},
-            ).raise_for_status()
-            result = cls.http.post(
-                "/api/register",
-                json={"email": email, "password": secrets.token_urlsafe()},
-            ).json()
-        finally:
-            cls.http.put(
-                "/api/registration",
-                headers=cls.admin,
-                json={"public_registration": False},
-            ).raise_for_status()
+        other = cls.http.put(
+            "/api/sites/new", headers=cls.admin, json=cls.config
+        ).json()["id"]
+        code = cls.http.post(
+            "/api/team/" + other,
+            headers=cls.admin,
+            json={"email": email, "role": "viewer"},
+        ).json()["code"]
+        result = cls.http.post(
+            "/api/register",
+            json={
+                "email": email,
+                "password": secrets.token_urlsafe(),
+                "invitation": code,
+            },
+        ).json()
         cls.viewer = {"Authorization": "Bearer " + result["token"]}
         cls.users.append((email, cls.viewer))
 
@@ -73,8 +73,16 @@ class ServiceTests(unittest.TestCase):
         code = self.http.post(
             "/api/team/" + self.key,
             headers=self.admin,
-            json={"email": data["email"], "role": "admin"},
+            json={"email": data["email"], "role": "viewer"},
         ).json()["code"]
+        pending = "/api/team/" + self.key + "/invite"
+        role = {"email": data["email"], "role": "admin"}
+        self.assertEqual(
+            self.http.put(pending, headers=self.viewer, json=role).status_code, 403
+        )
+        self.assertEqual(
+            self.http.put(pending, headers=self.admin, json=role).status_code, 200
+        )
         data["invitation"] = code
         self.assertEqual(
             self.http.post(
@@ -87,6 +95,13 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.http.post("/api/register", json=data).status_code, 400)
         headers = {"Authorization": "Bearer " + user["token"]}
         self.assertEqual(
+            self.http.get("/api/sites", headers=headers).json()[self.key]["role"],
+            "admin",
+        )
+        self.assertEqual(
+            self.http.put(pending, headers=self.admin, json=role).status_code, 409
+        )
+        self.assertEqual(
             self.http.post(
                 "/api/join", headers=headers, json={"code": code}
             ).status_code,
@@ -98,9 +113,22 @@ class ServiceTests(unittest.TestCase):
             ).status_code,
             403,
         )
+        self.assertEqual(self.http.get("/api/registration").json(), {"setup": False})
         self.assertEqual(
             self.http.put(
-                "/api/registration", headers=headers, json={"public_registration": True}
+                "/api/registration",
+                headers=self.admin,
+                json={"public_registration": True},
+            ).status_code,
+            405,
+        )
+        self.assertEqual(
+            self.http.post(
+                "/api/register",
+                json={
+                    "email": "closed@example.org",
+                    "password": secrets.token_urlsafe(),
+                },
             ).status_code,
             403,
         )
@@ -140,6 +168,19 @@ class ServiceTests(unittest.TestCase):
             {r["label"]: r["bounces"] for r in report["landings"]}, {"/": 1, "/docs": 0}
         )
         self.assertEqual(report["total"][0]["views"], 0)
+
+    def test_missing_page(self):
+        browser = {"Accept": "text/html"}
+        page = self.http.get("/missing/nested/page", headers=browser)
+        self.assertEqual(page.status_code, 404)
+        self.assertIn("<h1>Page not found</h1>", page.text)
+        for path, headers in [
+            ("/api/unknown", {**self.admin, **browser}),
+            ("/missing.js", {}),
+        ]:
+            response = self.http.get(path, headers=headers)
+            self.assertEqual(response.status_code, 404)
+            self.assertEqual(response.json()["detail"], "Not Found")
 
     def test_access(self):
         self.assertEqual(self.http.get("/api/sites").status_code, 401)

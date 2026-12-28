@@ -2,7 +2,7 @@
   "name": "sitekraken-admin",
   "private": true,
   "scripts": {
-    "build": "esbuild admin/main.jsx --bundle --format=esm --minify --legal-comments=linked --outfile=app/static/admin.js"
+    "build": "esbuild admin/main.jsx --bundle --format=esm --minify --legal-comments=linked --outfile=app/static/admin.js && esbuild admin/demo.jsx --bundle --format=esm --minify --legal-comments=linked --outfile=app/static/demo-dashboard.js"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -39,8 +39,8 @@ async def migrate():
         CREATE TABLE IF NOT EXISTS invites(site text REFERENCES sites(id),email text,role text NOT NULL,digest text UNIQUE NOT NULL,expires timestamptz NOT NULL,issuer bigint REFERENCES accounts(id),PRIMARY KEY(site,email));
         CREATE TABLE IF NOT EXISTS server_settings(
             singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
-            owner bigint REFERENCES accounts(id),
-            public_registration boolean NOT NULL DEFAULT false);
+            owner bigint REFERENCES accounts(id));
+        ALTER TABLE server_settings DROP COLUMN IF EXISTS public_registration;
         INSERT INTO server_settings DEFAULT VALUES ON CONFLICT DO NOTHING;
         DROP TABLE IF EXISTS bootstrap;
         DELETE FROM invites WHERE expires<=now();

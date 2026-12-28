@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -102,6 +103,18 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.include_router(auth.router)
 app.include_router(team.router)
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
+
+
+@app.exception_handler(404)
+async def missing_page(request: Request, exc):
+    if (
+        request.method in {"GET", "HEAD"}
+        and "text/html" in request.headers.get("accept", "")
+        and request.url.path.split("/")[1]
+        not in {"api", "collect", "icons", "internal", "bridge"}
+    ):
+        return FileResponse("app/static/not-found.html", status_code=404)
+    return await http_exception_handler(request, exc)
 
 
 @app.get("/health")

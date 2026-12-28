@@ -61,6 +61,11 @@ export function enhance(select) {
       maxHeight:
         Math.min(300, (below ? innerHeight - r.bottom : r.top) - 12) + "px",
     });
+    // Ignore deferred scroll events that did not move this picker.
+    list.anchorMoved = () => {
+      const now = button.getBoundingClientRect();
+      return Math.abs(now.top - r.top) > 1 || Math.abs(now.left - r.left) > 1;
+    };
     list.showPopover();
     button.setAttribute("aria-expanded", "true");
     current = select.selectedIndex;
@@ -116,7 +121,12 @@ for (const event of ["resize", "scroll"])
     event,
     (e) => {
       const list = document.querySelector(".options:popover-open");
-      if (list && !list.contains(e.target)) list.hidePopover();
+      if (
+        list &&
+        !list.contains(e.target) &&
+        (event === "resize" || list.anchorMoved())
+      )
+        list.hidePopover();
     },
     true,
   );

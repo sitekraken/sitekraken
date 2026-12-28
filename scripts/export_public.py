@@ -34,6 +34,9 @@ files = [
     "docs/guide.js",
     "demo/index.html",
     "demo/demo.js",
+    "demo-dashboard.js",
+    "demo-dashboard.js.LEGAL.txt",
+    "refresh-cw.svg",
     "public.css",
     "style.css",
     "charts.js",
@@ -62,6 +65,7 @@ files = [
     "chevron-down.svg",
 ]
 sources = {name: assets / name for name in files}
+sources["404.html"] = assets / "not-found.html"
 sources["index.html"] = assets / "about/index.html"
 sources["license.txt"] = root / "LICENSE"
 unexpected = [
@@ -78,6 +82,12 @@ with ZipFile(root / "sitekraken-public.zip", "w", compression=ZIP_DEFLATED) as a
         if target.suffix == ".html":
             # Resolve links from the exported page, including the root copy of /about/.
             prefix = "../" * (len(Path(name).parts) - 1) or "./"
+            if name == "404.html":
+                # An unknown URL can be nested arbitrarily deep.
+                repo = os.getenv("GITHUB_REPOSITORY", "").split("/")[-1]
+                prefix = (
+                    f"/{repo}/" if repo and not repo.endswith(".github.io") else "/"
+                )
             html = re.sub(
                 r'((?:href|src)=")/(?!/)',
                 lambda m, prefix=prefix: m[1] + prefix,

@@ -182,10 +182,9 @@ async function main() {
       const dashboard = await browser.newPage();
       dashboard.setDefaultTimeout(5000);
       await dashboard.goto(base + "?site=" + runs[0].id);
-      await dashboard.click("#auth");
       await dashboard.fill("[name=email]", credentials.email);
       await dashboard.fill("[name=password]", credentials.password);
-      await dashboard.click("#content form button.black");
+      await dashboard.click(".auth-card form button.black");
       await dashboard
         .getByRole("button", { name: "Sign out", exact: true })
         .waitFor();

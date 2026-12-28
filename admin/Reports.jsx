@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { api } from "./api.js";
+const asset = (path) => new URL(path, import.meta.url).href;
 import { modal } from "./dialogs.js";
 import { addReportInfo } from "../app/static/help.js";
 import { reports, anchor } from "../app/static/reports.js";
 import { enhance } from "../app/static/select.js";
-import { render, chart, journeys, demoData } from "../app/static/charts.js";
+import { render, chart, journeys } from "../app/static/charts.js";
 
 export function Picker({ id, label, value, onChange, children }) {
   const ref = useRef(null);
@@ -46,7 +46,7 @@ export function Info({ title }) {
       onClick={() =>
         modal(
           title,
-          `<p>${reports[title]}</p><a href="/docs/#${anchor(title)}">Report reference →</a>`,
+          `<p>${reports[title]}</p><a href="${asset("docs/")}#${anchor(title)}">Report reference →</a>`,
         )
       }
     >
@@ -336,14 +336,7 @@ function current() {
   const key = new URLSearchParams(location.search).get("report");
   return Object.hasOwn(views, key) ? key : "overview";
 }
-function sampleHistory() {
-  const date = new Date();
-  return Array.from({ length: 730 }, (_, i) => ({
-    day: new Date(date - i * 86400000).toISOString().slice(0, 10),
-    views: Math.round(2100 - i + 500 * Math.sin(i * 0.35)),
-  })).reverse();
-}
-export function Dashboard({ site, config }) {
+export function Dashboard({ site, config, loadReport }) {
   const [view, setView] = useState(current),
     [days, setDays] = useState(selectedDays),
     [refresh, reload] = useState(0),
@@ -365,11 +358,7 @@ export function Dashboard({ site, config }) {
   }, [view]);
   useEffect(() => {
     let active = true;
-    const request =
-      site === "demo"
-        ? Promise.resolve(historyView ? sampleHistory() : demoData(days))
-        : api(query);
-    request.then(
+    loadReport(query).then(
       (data) => {
         if (active) setResult({ query, data });
       },
@@ -380,7 +369,7 @@ export function Dashboard({ site, config }) {
     return () => {
       active = false;
     };
-  }, [query, refresh]);
+  }, [query, refresh, loadReport]);
   function change(next) {
     const url = new URL(location.href);
     if (next === "overview") url.searchParams.delete("report");
@@ -414,13 +403,13 @@ export function Dashboard({ site, config }) {
             reload((v) => v + 1);
           }}
         >
-          <img src="/refresh-cw.svg" alt="" />
+          <img src={asset("refresh-cw.svg")} alt="" />
         </button>
         {historyView ? (
           <span className="range">Last 24 months</span>
         ) : (
           <label className="range">
-            <img src="/calendar-days.svg" alt="" />
+            <img src={asset("calendar-days.svg")} alt="" />
             <Picker
               id="days"
               label="Date range"
@@ -451,8 +440,9 @@ export function Dashboard({ site, config }) {
         )}
       </div>
       <footer>
-        <a href="/about/">SiteKraken</a> · <a href="/docs/">Documentation</a> ·
-        UTC · 90 days of detail · 24 months of daily views
+        <a href={asset("about/")}>SiteKraken</a> ·{" "}
+        <a href={asset("docs/")}>Documentation</a> · UTC · 90 days of detail ·
+        24 months of daily views
       </footer>
     </main>
   );

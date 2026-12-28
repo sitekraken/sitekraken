@@ -141,7 +141,7 @@ const base = origin + prefix;
         }
         if (url === "/demo/") {
           const buttons = p.locator(".report-info");
-          assert.equal(await buttons.count(), 22);
+          assert.ok((await buttons.count()) >= 12);
           const aligned = await p
             .locator("#reports .report-info")
             .evaluateAll((items) =>
@@ -172,11 +172,34 @@ const base = origin + prefix;
           }
           await p.evaluate(() => window.scrollTo(0, 0));
           await p.waitForFunction(() => window.scrollY === 0);
-          await p.locator(".picker").click();
+          await p.locator("#days + .picker").click();
           await p
             .getByRole("option", { name: "Last 7 days", exact: true })
             .click();
-          assert.equal(await p.locator(".chart rect").count(), 7);
+          await p.waitForFunction(
+            () => document.querySelectorAll(".chart rect").length === 7,
+          );
+          for (const [name, selector, min] of [
+            ["Feedback", ".response", 10],
+            ["Consent", ".decision b", 3],
+            ["Accessibility", "#reports tbody tr", 8],
+            ["Journeys", "#reports details", 10],
+            ["Traffic history", ".month-row", 24],
+            ["Overview", ".clicks tbody tr", 10],
+          ]) {
+            await p.click("#report-view + .picker");
+            await p.getByRole("option", { name, exact: true }).click();
+            await p.waitForSelector(selector);
+            assert.ok((await p.locator(selector).count()) >= min, name);
+            assert.equal(
+              await p.evaluate(() => document.documentElement.scrollWidth),
+              width,
+              name,
+            );
+          }
+          await p.waitForFunction(
+            () => document.querySelectorAll(".chart rect").length === 7,
+          );
           await p
             .getByRole("button", { name: "About Bounce rate", exact: true })
             .click();

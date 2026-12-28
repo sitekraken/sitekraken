@@ -69,10 +69,6 @@ class Registration(Credentials):
     invitation: str = Field(default="", max_length=128)
 
 
-class Policy(BaseModel):
-    public_registration: bool
-
-
 async def require_owner(request):
     if not await store.pool.fetchval(
         "SELECT owner=$1 FROM server_settings", request.state.uid
@@ -84,8 +80,7 @@ async def require_owner(request):
 async def registration():
     return dict(
         await store.pool.fetchrow(
-            """SELECT owner IS NULL AND NOT EXISTS(SELECT FROM accounts) AS setup,
-            public_registration FROM server_settings"""
+            """SELECT owner IS NULL AND NOT EXISTS(SELECT FROM accounts) AS setup FROM server_settings"""
         )
     )
 
@@ -94,24 +89,14 @@ async def registration():
 async def account(request: Request):
     return dict(
         await store.pool.fetchrow(
-            """SELECT coalesce(owner=$1,false) AS owner, owner IS NULL AS unclaimed,
-            public_registration FROM server_settings""",
+            """SELECT coalesce(owner=$1,false) AS owner, owner IS NULL AS unclaimed FROM server_settings""",
             request.state.uid,
         )
     )
 
 
-@router.put("/api/registration")
-async def change_registration(request: Request, data: Policy):
-    await require_owner(request)
-    await store.pool.execute(
-        "UPDATE server_settings SET public_registration=$1", data.public_registration
-    )
-    return data
-
-
-def check_registration(policy, data):
-    if policy["setup"]:
+def check_registration(setup, data):
+    if setup:
         expected = os.getenv("REGISTRATION_KEY", "")
         if not 24 <= len(expected.strip()) <= 256:
             raise HTTPException(503, "Configure REGISTRATION_KEY before setup.")
@@ -119,7 +104,7 @@ def check_registration(policy, data):
             expected.encode(), data.registration_key.encode()
         ):
             raise HTTPException(400, "Enter the setup key from REGISTRATION_KEY.")
-    elif not data.invitation and not policy["public_registration"]:
+    elif not data.invitation:
         raise HTTPException(
             403, "Registration is closed. Ask a site admin for an invitation."
         )
@@ -127,7 +112,7 @@ def check_registration(policy, data):
 
 @router.post("/api/register")
 async def register(data: Registration):
-    check_registration(await registration(), data)
+    check_registration((await registration())["setup"], data)
     # Reject invalid links before hashing or revealing an existing account.
     # The transaction below checks and consumes the invitation atomically.
     if data.invitation and not await store.pool.fetchval(
@@ -140,14 +125,14 @@ async def register(data: Registration):
     async with slots:
         encoded = await asyncio.to_thread(hasher.hash, data.password)
     async with store.pool.acquire() as db, db.transaction():
-        # Serialize setup across replicas and recheck policy after hashing.
-        policy = await db.fetchrow(
-            "SELECT owner IS NULL AS unclaimed,public_registration FROM server_settings FOR UPDATE"
+        # Only the first registration may proceed without a team invitation.
+        unclaimed = await db.fetchval(
+            "SELECT owner IS NULL FROM server_settings FOR UPDATE"
         )
-        setup = policy["unclaimed"] and not await db.fetchval(
+        setup = unclaimed and not await db.fetchval(
             "SELECT EXISTS(SELECT FROM accounts)"
         )
-        check_registration({"setup": setup, **policy}, data)
+        check_registration(setup, data)
         uid = await db.fetchval(
             "INSERT INTO accounts(email,password_hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
             data.email.lower(),

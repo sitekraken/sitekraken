@@ -1,7 +1,8 @@
-import { toast } from "./forms.js";
+import { enhance } from "./select.js";
+import { toast, bindValidation, showFailure } from "./forms.js";
 import { esc } from "./charts.js";
 
-export async function team({ api, key, modal }) {
+export async function team({ api, key, modal, panel }) {
   const endpoint = "team/" + key;
   const { members, pending, me } = await api(endpoint);
   const options = (role) =>
@@ -20,17 +21,24 @@ export async function team({ api, key, modal }) {
   const invites = pending
     .map(
       (p) =>
-        `<div class="member"><span>${esc(p.email)}</span><small>${p.role}</small><button type="button" data-revoke="${esc(p.email)}">Revoke</button></div>`,
+        `<div class="member"><span>${esc(p.email)}</span><select aria-label="Invitation role for ${esc(p.email)}" data-invite="${esc(p.email)}">${options(p.role)}</select><button type="button" data-revoke="${esc(p.email)}">Revoke</button></div>`,
     )
     .join("");
-  modal(
-    "Site members",
-    `<p>Admins manage settings and members. Viewers can read reports and feedback.</p>
+  panel.innerHTML = `<p>Admins manage settings and members. Viewers can read reports and feedback. Role changes save immediately. Pending invitations keep their original links.</p>
  <form><label>Email address<input name="email" type="email" required></label>
  <label>Access<select name="role">${options("viewer")}</select></label>
- <button class="black">Create invitation</button></form>
- <h3>Members</h3>${rows}${invites ? "<h3>Pending invitations</h3>" + invites : ""}`,
-    async (f) => {
+ <button class="black">Create invitation</button><span role="alert" class="field-error"></span></form>
+ <h3>Members</h3>${rows}${invites ? "<h3>Pending invitations</h3>" + invites : ""}`;
+  panel.querySelectorAll("select").forEach(enhance);
+  const form = panel.querySelector("form"),
+    error = form.querySelector("[role=alert]");
+  bindValidation(form, error);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const button = form.querySelector("button.black");
+    button.disabled = true;
+    try {
       const { code } = await api(endpoint, "POST", Object.fromEntries(f));
       const link = location.origin + "/#invite=" + code;
       modal(
@@ -46,45 +54,63 @@ export async function team({ api, key, modal }) {
           b.textContent = "Select and copy the link above";
         }
       };
-    },
-  );
-  async function change(path, method, data) {
+      team({ api, key, modal, panel }).catch(() => {
+        error.textContent = "Reload to refresh pending invitations.";
+      });
+    } catch (err) {
+      showFailure(err, form, error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  async function remove(path) {
     try {
-      await api(endpoint + "/" + path, method, data);
-      await team({ api, key, modal });
+      await api(endpoint + "/" + path, "DELETE");
+      await team({ api, key, modal, panel });
       toast(
-        method === "PUT"
-          ? "Role updated"
-          : path.startsWith("invite?")
-            ? "Invitation revoked"
-            : "Member removed",
+        path.startsWith("invite?") ? "Invitation revoked" : "Member removed",
       );
     } catch (e) {
-      document.querySelector("#error").textContent = e.message;
+      toast(e.message);
     }
   }
-  document
-    .querySelectorAll("[data-account]")
-    .forEach(
-      (el) =>
-        (el.onchange = () =>
-          change(el.dataset.account, "PUT", { role: el.value })),
-    );
-  document.querySelectorAll("[data-remove]").forEach(
+  for (const el of panel.querySelectorAll("[data-account],[data-invite]")) {
+    el.onchange = async () => {
+      const email = el.dataset.invite;
+      const control = el.hidden ? el.nextElementSibling : el;
+      control.disabled = true;
+      try {
+        await api(
+          endpoint + "/" + (email ? "invite" : el.dataset.account),
+          "PUT",
+          { role: el.value, ...(email ? { email } : {}) },
+        );
+        for (const option of el.options)
+          option.defaultSelected = option.selected;
+        toast(email ? "Invitation role updated" : "Role updated");
+      } catch (e) {
+        el.value = Array.from(el.options).find(
+          (option) => option.defaultSelected,
+        ).value;
+        el.sync?.();
+        toast(e.message);
+      } finally {
+        control.disabled = false;
+      }
+    };
+  }
+  panel.querySelectorAll("[data-remove]").forEach(
     (el) =>
       (el.onclick = () => {
         if (confirm("Remove this person from the site?"))
-          change(el.dataset.remove, "DELETE");
+          remove(el.dataset.remove);
       }),
   );
-  document
+  panel
     .querySelectorAll("[data-revoke]")
     .forEach(
       (el) =>
         (el.onclick = () =>
-          change(
-            "invite?email=" + encodeURIComponent(el.dataset.revoke),
-            "DELETE",
-          )),
+          remove("invite?email=" + encodeURIComponent(el.dataset.revoke))),
     );
 }

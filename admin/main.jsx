@@ -3,22 +3,19 @@ import { createRoot } from "react-dom/client";
 import { Dashboard, Info, Picker } from "./Reports.jsx";
 import { Settings } from "./Settings.jsx";
 import { api, session } from "./api.js";
-import { modal, login, install } from "./dialogs.js";
-import { team } from "../app/static/team.js";
+import { AuthPage } from "./AuthPage.jsx";
+import { modal, install } from "./dialogs.js";
 import { esc } from "../app/static/charts.js";
 import { toast } from "../app/static/forms.js";
 
 const settings = location.pathname === "/settings";
 const params = new URLSearchParams(location.search);
-const server = settings && params.has("server");
 const creating = settings && params.get("site") === "new";
-const demo = { demo: { name: "Acme Corp", banner: true, cookies: true } };
 const invitation = new URLSearchParams(location.hash.slice(1)).get("invite");
 
 function Live({ site }) {
-  const [count, set] = useState(site === "demo" ? 18 : undefined);
+  const [count, set] = useState();
   useEffect(() => {
-    if (site === "demo") return;
     let active = true;
     async function update() {
       if (document.hidden) return;
@@ -41,7 +38,6 @@ function Live({ site }) {
   return (
     <>
       <small id="badge" className={count ? "live" : ""}>
-        {site === "demo" ? "Sample data · " : ""}
         {count === null
           ? "Live unavailable"
           : count === undefined
@@ -56,11 +52,10 @@ function Live({ site }) {
 function App() {
   const [policy, setPolicy] = useState(null);
   const [account, setAccount] = useState({});
-  const [sites, setSites] = useState(session.token ? null : demo);
-  const [site, setSite] = useState(session.token ? "" : "demo");
+  const [sites, setSites] = useState(null);
+  const [site, setSite] = useState("");
   const [error, setError] = useState("");
   const config = sites?.[site],
-    guest = sites === demo,
     admin = config?.role === "admin";
   async function enter(selected) {
     const profile = await api("account");
@@ -80,7 +75,7 @@ function App() {
     const id = Object.hasOwn(configs, saved) ? saved : Object.keys(configs)[0];
     if (
       settings &&
-      (creating || server ? !profile.owner : configs[id]?.role !== "admin")
+      (creating ? !profile.owner : configs[id]?.role !== "admin")
     ) {
       location.replace("/");
       return;
@@ -95,42 +90,10 @@ function App() {
       toast("Website created");
     }
   }
-  const signIn = (register = false, state = policy) =>
-    login(
-      enter,
-      register || state?.setup,
-      state?.setup ? null : invitation,
-      state || {},
-    );
   useEffect(() => {
-    if (session.token) enter().catch((e) => setError(e.message));
-    else
-      api("registration")
-        .then((state) => {
-          setPolicy(state);
-          if (state.setup || invitation) signIn(true, state);
-          else if (sessionStorage.getItem("sk-expired")) {
-            sessionStorage.removeItem("sk-expired");
-            signIn(false, state);
-            document.querySelector("#error").textContent =
-              "Your session expired. Sign in again to continue.";
-          } else if (settings) signIn(false, state);
-        })
-        .catch((e) => setError(e.message));
+    const start = session.token ? enter() : api("registration").then(setPolicy);
+    start.catch((e) => setError(e.message));
   }, []);
-  async function savePolicy(event) {
-    event.preventDefault();
-    const value = event.currentTarget.elements.public_registration.checked;
-    try {
-      const saved = await api("registration", "PUT", {
-        public_registration: value,
-      });
-      setAccount({ ...account, ...saved });
-      toast("Server settings saved");
-    } catch (e) {
-      toast(e.message);
-    }
-  }
   function select(id) {
     if (id === "new") {
       location.assign("/settings?site=new");
@@ -153,9 +116,26 @@ function App() {
       location.replace("/");
     }
   }
-  function openTeam() {
-    team({ api, key: site, modal }).catch((e) =>
-      modal("Site members", "<p>" + esc(e.message) + "</p>"),
+  if (!sites) {
+    if (error)
+      return (
+        <main className="auth-page">
+          <section className="auth-card">
+            <p role="alert">{error}</p>
+            <button className="black" onClick={() => location.reload()}>
+              Try again
+            </button>
+          </section>
+        </main>
+      );
+    if (policy)
+      return (
+        <AuthPage policy={policy} invitation={invitation} onLogin={enter} />
+      );
+    return (
+      <main className="auth-page" role="status">
+        Loading SiteKraken…
+      </main>
     );
   }
   return (
@@ -181,28 +161,6 @@ function App() {
             </>
           )}
           <div className="spacer" />
-          {guest &&
-            (policy?.public_registration || policy?.setup || invitation) && (
-              <button id="register" onClick={() => signIn(true)}>
-                {policy?.setup ? "Create owner account" : "Register"}
-              </button>
-            )}
-          {account.owner && !creating && (
-            <button
-              id="server"
-              onClick={() =>
-                location.assign(server ? "/" : "/settings?server=1")
-              }
-            >
-              {server ? "Dashboard" : "Server"}
-            </button>
-          )}
-          {admin && !creating && (
-            <button id="team" onClick={openTeam}>
-              <img src="/users.svg" alt="" />
-              Team
-            </button>
-          )}
           {admin && !creating && (
             <>
               <button id="install" onClick={() => install(site)}>
@@ -220,13 +178,8 @@ function App() {
               )}
             </>
           )}
-          <button
-            hidden={guest && policy?.setup}
-            className="black"
-            id="auth"
-            onClick={() => (guest ? signIn() : signOut())}
-          >
-            {guest ? (policy?.setup ? "Setup" : "Sign in") : "Sign out"}
+          <button className="black" id="auth" onClick={signOut}>
+            Sign out
           </button>
         </div>
       </header>
@@ -236,44 +189,14 @@ function App() {
           existing account and redeploy.
         </p>
       )}
-      {error ? (
-        <main className="wrap">
-          <p role="alert">{error}</p>
-        </main>
-      ) : !sites ? (
-        <main className="wrap">Loading…</main>
-      ) : server && account.owner ? (
-        <main className="wrap">
-          <h1>Server settings</h1>
-          <form id="siteForm" onSubmit={savePolicy}>
-            <article>
-              <label className="toggle">
-                Public registration
-                <input
-                  role="switch"
-                  name="public_registration"
-                  type="checkbox"
-                  defaultChecked={account.public_registration}
-                />
-              </label>
-              <p>
-                When enabled, anyone can create an account. They still need a
-                team invitation to access a website. Only the server owner can
-                add websites.
-              </p>
-              <button className="black">Save changes</button>
-            </article>
-          </form>
-        </main>
-      ) : settings && !guest ? (
+      {settings ? (
         <Settings
           id={creating ? "new" : site}
           config={creating ? undefined : config}
           onSave={(value) => setSites({ ...sites, [site]: value })}
-          onTeam={openTeam}
         />
       ) : config ? (
-        <Dashboard site={site} config={config} />
+        <Dashboard site={site} config={config} loadReport={api} />
       ) : (
         <main className="wrap">
           <article className="welcome">

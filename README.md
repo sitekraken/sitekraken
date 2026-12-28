@@ -30,13 +30,15 @@ Already downloaded the project? Start in the project folder and skip the first t
 
 **Keep your `.env` file private.** The setup script creates it with passwords and access tokens. Run the script only once. Back up this file along with your data.
 
-Open [SiteKraken](http://127.0.0.1:8140/) and choose **Create owner account**. Enter the `REGISTRATION_KEY` from your private `.env` file, your email and a password of at least 12 characters. Only the first account uses this key. If you already have an empty database and an older `.env`, generate a key with `openssl rand -hex 32` and set `REGISTRATION_KEY` before starting the API.
+Open [SiteKraken](http://127.0.0.1:8140/). The first visit shows **Create owner account**. Enter the `REGISTRATION_KEY` from your private `.env` file, your email and a password of at least 12 characters. Only the first account uses this key. If you already have an empty database and an older `.env`, generate a key with `openssl rand -hex 32` and set `REGISTRATION_KEY` before starting the API.
 
 The dashboard is available only on the machine running Docker. If you installed it on a remote server, run this on your computer and leave the terminal open. Replace `USER` and `HOST` with your SSH username and server address.
 
 ```sh
 ssh -N -L 8140:127.0.0.1:8140 USER@HOST
 ```
+
+After setup, signed-out visitors see a sign-in page. The [sample dashboard](http://127.0.0.1:8140/demo/) stays separate and uses simulated data.
 
 ## 2. Add your website
 
@@ -75,7 +77,7 @@ Paste the script once inside the `<head>` of each page you want to track. You ca
 <script defer src="https://analytics.example.com/tracker.js" data-site="YOUR_SITE_ID"></script>
 ```
 
-Keep the dashboard, registration, admin API and MCP server private. Registration closes after setup. Invite teammates through **Team**. Only the owner can add websites or enable **Server → Public registration**. Public accounts still need site invitations. The app does not send verification or password reset emails.
+Keep the dashboard, registration, admin API and MCP server private. Registration closes after setup. Invite teammates through **Settings → Team**. Only the owner can add websites. The app does not send verification or password reset emails.
 
 ## 4. Check that tracking works
 
@@ -96,7 +98,7 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 
 - **Privacy** lets you enable visitor recognition and journeys. The built-in banner controls only SiteKraken cookies. Page views can start before a choice. If you need consent before any tracking, have your consent manager load the script only after approval.
 - **Feedback and accessibility** let you add a feedback form and reading controls. Save changes, then reload the tracked page.
-- **Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days.
+- **Settings → Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days. Change a member’s role before or after they join using the dropdown beside their email.
 - **MCP** lets a compatible AI assistant read aggregate reports. The shared token in `.env` can access every site with MCP enabled. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
 
 See [tracking and privacy](docs/tracking.md) for more on cookies, clicks and single-page apps.
@@ -114,7 +116,7 @@ Run these commands from the project folder.
 
 **Before upgrading**, back up `.env` and the Docker volumes for PostgreSQL, ClickHouse and the event queue. Avoid `docker compose down -v` because it deletes these volumes.
 
-**Upgrading an installation that already has accounts?** Set `OWNER_EMAIL` in `.env` to an existing account you control before upgrading. Check the account carefully because email addresses are unverified. Existing users keep their site roles. Until an owner is assigned, nobody can add websites or open public registration. The migration ignores this setting once ownership is assigned.
+**Upgrading an installation that already has accounts?** Set `OWNER_EMAIL` in `.env` to an existing account you control before upgrading. Check the account carefully because email addresses are unverified. Existing users keep their site roles. Until an owner is assigned, nobody can add websites. The migration ignores this setting once ownership is assigned.
 
 For a Git installation, run the following. Pausing the worker prevents it from writing events while the database updates.
 

@@ -1,4 +1,7 @@
 import React, { useLayoutEffect, useRef } from "react";
+import { settingsNav } from "./settingsNav.js";
+import { team } from "../app/static/team.js";
+import { modal } from "./dialogs.js";
 import { api } from "./api.js";
 import { bindValidation, showFailure, toast } from "../app/static/forms.js";
 import { websiteWizard } from "../app/static/wizard.js";
@@ -32,9 +35,10 @@ const sections = {
   accessibility: "Accessibility",
   feedback: "Feedback",
   connection: "MCP connection",
+  team: "Team",
 };
 
-export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
+export function Settings({ id, config: initial = defaults, onSave }) {
   const config = useRef(initial).current;
   const create = id === "new";
   const ref = useRef(null);
@@ -45,7 +49,14 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
     bindBanner(form);
     bindValidation(form, form.querySelector("#status"));
     if (create) websiteWizard(form);
-  }, [create]);
+    else {
+      const panel = document.getElementById("team-content");
+      team({ api, key: id, modal, panel }).catch((e) => {
+        panel.textContent = e.message;
+      });
+      return settingsNav(form);
+    }
+  }, [create, id]);
   async function save(e) {
     e.preventDefault();
     const form = ref.current,
@@ -112,7 +123,7 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
         <h1>{create ? "Add website" : "Site settings"}</h1>
       </div>
       <div className="workspace">
-        <nav>
+        <nav aria-label="Site settings">
           {!create && (
             <>
               {Object.entries(sections).map(([key, label]) => (
@@ -120,9 +131,6 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
                   {label}
                 </a>
               ))}
-              <button id="members" onClick={onTeam}>
-                Manage team
-              </button>
             </>
           )}
         </nav>
@@ -254,6 +262,12 @@ export function Settings({ id, config: initial = defaults, onSave, onTeam }) {
               <button className="black">Save settings</button>
             </div>
           </form>
+          {!create && (
+            <article id="team">
+              <h2>Team</h2>
+              <div id="team-content">Loading members…</div>
+            </article>
+          )}
         </div>
       </div>
     </main>

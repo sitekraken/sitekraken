@@ -1,31 +1,17 @@
-import { chart, render, demoData } from "../charts.js";
-import { enhance } from "../select.js";
-import { addReportInfo, liveInfo } from "../help.js";
-import { present } from "../modal.js";
-const $ = (s) => document.querySelector(s);
-const days = $("#days"),
-  reports = $("#reports"),
-  dialog = $("dialog");
-function modal(title, html) {
-  $("#title").textContent = title;
-  $("#content").innerHTML = html;
-  $("#content").scrollTop = 0;
-  present(dialog);
+import { mountDemo } from "../demo-dashboard.js";
+
+const today = new Date();
+const first = new Date(today);
+first.setUTCFullYear(first.getUTCFullYear() - 2);
+const history = [];
+for (let date = first; date < today;) {
+  date.setUTCDate(date.getUTCDate() + 1);
+  const i = history.length;
+  const weekend = [0, 6].includes(date.getUTCDay());
+  const views = Math.round(
+    (980 + i * 1.25 + 215 * Math.sin(i / 17) + 130 * Math.cos(i / 4)) *
+      (weekend ? 0.68 : 1),
+  );
+  history.push({ day: date.toISOString().slice(0, 10), views });
 }
-$("#close").onclick = () => dialog.close();
-liveInfo($("#badge"), modal);
-enhance(days);
-function refresh() {
-  const n = Number(days.value);
-  const data = demoData(n);
-  reports.innerHTML = render(data, n);
-  addReportInfo(reports, modal);
-  function plot() {
-    const el = $(".plot");
-    el.innerHTML = chart(data, n, el.clientWidth);
-  }
-  plot();
-  window.onresize = plot;
-}
-days.onchange = refresh;
-refresh();
+mountDemo(document.getElementById("demo"), history);
