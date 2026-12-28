@@ -163,7 +163,7 @@ function App() {
       <header>
         <div className="wrap row">
           <strong>
-            <img className="brand-mark" src="/logos/current-brand.svg" alt="" />
+            <img className="brand-mark" src="/logos/kraken-small.svg" alt="" />
             SiteKraken
           </strong>
           {config && !creating && (
