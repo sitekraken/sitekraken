@@ -18,21 +18,27 @@
     />
     <meta property="og:type" content="website" />
     <link rel="icon" href="/logos/kraken-small.svg" />
-    <script src="/about/theme.js"></script>
+    <script src="/site-menu.js"></script>
     <link rel="stylesheet" href="/public.css" />
     <link rel="stylesheet" href="/about/tour.css" />
+    <link rel="stylesheet" href="/site-menu.css" />
     <script type="module" src="/about/preview.js"></script>
   </head>
   <body class="tour">
     <a class="skip" href="#main">Skip to content</a>
-    <header class="marketing-header">
+    <header class="marketing-header" data-site-menu>
       <nav class="site-nav" aria-label="Main">
         <a class="lock" href="/about/"
           ><img src="/logos/kraken-small.svg" alt="" width="35" /><span class="wordmark">SiteKraken</span></a
         >
-        <a href="/docs/" data-mobile-nav>Docs</a
+        <a class="site-docs-link" href="/docs/" data-mobile-nav>
+          Docs
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h15m-6-6 6 6-6 6" />
+          </svg>
+        </a
         ><a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
-        <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav hidden>
+        <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav>
           <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/>
           </svg>
@@ -42,9 +48,19 @@
           </svg>
           <span class="theme-label">Switch to dark mode</span>
         </button>
-        <button type="button" class="mobile-nav-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-nav" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          Menu
+        <button
+          type="button"
+          class="mobile-nav-toggle"
+          aria-label="Open menu"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="menu-line-top" d="M4 6h16" />
+            <path class="menu-line-middle" d="M4 12h16" />
+            <path class="menu-line-bottom" d="M4 18h16" />
+          </svg>
         </button>
         <a
           class="nav-repo"
@@ -657,14 +673,5 @@
         <a href="/disclaimer/">Read the full disclaimer.</a>
       </p>
     </footer>
-    <dialog class="mobile-nav-drawer" id="mobile-nav" aria-labelledby="mobile-nav-title">
-      <div class="mobile-nav-heading">
-        <h2 id="mobile-nav-title">Menu</h2>
-        <button type="button" class="mobile-nav-close" aria-label="Close menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-      <div class="mobile-nav-links"></div>
-    </dialog>
   </body>
 </html>

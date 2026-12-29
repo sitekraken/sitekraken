@@ -21,7 +21,6 @@ out = root / "public-site"
 files = [
     "about/index.html",
     "about/preview.js",
-    "about/theme.js",
     "about/tour.css",
     "code-xml.svg",
     "cookie-icon.svg",
@@ -40,6 +39,8 @@ files = [
     "demo-dashboard.js.LEGAL.txt",
     "refresh-cw.svg",
     "public.css",
+    "site-menu.css",
+    "site-menu.js",
     "wordmark.css",
     "fonts/google-sans-latin.woff2",
     "fonts/google-sans-latin-ext.woff2",

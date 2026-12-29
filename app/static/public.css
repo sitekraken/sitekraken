@@ -1,5 +1,41 @@
 @import url("./wordmark.css");
 
+:root[data-theme="dark"]:has(.docs-page) {
+  color-scheme: dark;
+  --page: #111316;
+  --surface: #1c2026;
+  --ink: #f0f2f5;
+  --muted: #bdc4cf;
+  --rule: #414852;
+  --line: var(--rule);
+  --views: #86acff;
+  --link: #a4c2ff;
+  --hover: #303641;
+}
+:root[data-theme="dark"] .docs-page {
+  background: var(--page);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .docs-page :is(header, aside) {
+  background: var(--surface);
+}
+:root[data-theme="dark"] .docs-page :is(.site-nav, .lock) {
+  color: var(--ink);
+}
+:root[data-theme="dark"] .docs-page :is(p, li) {
+  color: var(--muted);
+}
+:root[data-theme="dark"] .docs-page a:not(.lock, .primary) {
+  color: var(--link);
+}
+:root[data-theme="dark"] .docs-page :is(aside a[aria-current], code) {
+  background: #273d62;
+  color: var(--link);
+}
+:root[data-theme="dark"] .docs-page :is(.guide .active-section, #glossary h3:target) {
+  color: var(--link);
+}
+
 * {
   box-sizing: border-box;
 }

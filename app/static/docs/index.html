@@ -4,17 +4,48 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Documentation · SiteKraken</title>
+    <script src="/site-menu.js"></script>
     <link rel="stylesheet" href="/public.css" />
+    <link rel="stylesheet" href="/site-menu.css" />
     <link rel="icon" href="/logos/kraken-small.svg" />
   </head>
-  <body>
-    <header>
+  <body class="docs-page">
+    <header data-site-menu>
       <nav class="site-nav" aria-label="Main">
         <a class="lock" href="/about/"
           ><img src="/logos/kraken-small.svg" alt="" width="35" /><span class="wordmark">SiteKraken</span></a
         >
-        <a href="/docs/" aria-current="page">Docs</a
-        ><a class="primary" href="/demo/">Try demo ↗</a>
+        <a class="site-docs-link" href="/docs/" aria-current="page" data-mobile-nav>
+          Docs
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h15m-6-6 6 6-6 6" />
+          </svg>
+        </a
+        ><a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
+        <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav>
+          <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/>
+          </svg>
+          <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19"/>
+          </svg>
+          <span class="theme-label">Switch to dark mode</span>
+        </button>
+        <button
+          type="button"
+          class="mobile-nav-toggle"
+          aria-label="Open menu"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="menu-line-top" d="M4 6h16" />
+            <path class="menu-line-middle" d="M4 12h16" />
+            <path class="menu-line-bottom" d="M4 18h16" />
+          </svg>
+        </button>
         <a
           class="nav-repo"
           href="https://github.com/sitekraken/sitekraken"

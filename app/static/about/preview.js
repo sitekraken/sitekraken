@@ -1,36 +1,6 @@
 import { sample, chart, world, bounceRate } from "../charts.js";
 const $ = (selector) => document.querySelector(selector);
 const header = $(".marketing-header");
-const menuButton = $(".mobile-nav-toggle");
-const drawer = $(".mobile-nav-drawer");
-const drawerLinks = $(".mobile-nav-links");
-const mobileNav = matchMedia("(max-width: 760px)");
-const mobileItems = header.querySelectorAll("[data-mobile-nav]");
-function layoutNav() {
-  if (mobileNav.matches) drawerLinks.append(...mobileItems);
-  else {
-    if (drawer.open) drawer.close();
-    menuButton.before(...mobileItems);
-  }
-  menuButton.hidden = !mobileNav.matches;
-}
-layoutNav();
-mobileNav.addEventListener("change", layoutNav);
-menuButton.onclick = () => {
-  drawer.showModal();
-  menuButton.setAttribute("aria-expanded", "true");
-};
-$(".mobile-nav-close").onclick = () => drawer.close();
-drawer.addEventListener("close", () => {
-  menuButton.setAttribute("aria-expanded", "false");
-});
-drawer.addEventListener("click", (event) => {
-  if (
-    event.target === drawer &&
-    event.clientX < drawer.getBoundingClientRect().left
-  )
-    drawer.close();
-});
 const jump = $(".jump");
 const anchors = Array.from(jump.querySelectorAll("a"));
 const widgetPages = $(".widget-pages");

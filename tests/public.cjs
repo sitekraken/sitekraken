@@ -91,10 +91,53 @@ const base = origin + prefix;
           }),
           url + " typography",
         );
+        if (width === 390 && url !== "/") {
+          const menu = p.getByRole("button", {
+            name: "Open menu",
+            exact: true,
+          });
+          const drawer = p.getByRole("dialog", { name: "Site navigation" });
+          assert.equal((await menu.innerText()).trim(), "");
+          assert.equal(await p.locator("header [data-mobile-nav]").count(), 0);
+          await menu.click();
+          assert.equal(await menu.getAttribute("aria-expanded"), "true");
+          const docsLink = drawer.getByRole("link", {
+            name: "Docs",
+            exact: true,
+          });
+          await docsLink.waitFor();
+          assert.ok(
+            await docsLink.evaluate((link) => {
+              const arrow = link.querySelector("svg").getBoundingClientRect();
+              const box = link.getBoundingClientRect();
+              return (
+                getComputedStyle(link).borderRightWidth === "1px" &&
+                box.right - arrow.right < 20
+              );
+            }),
+          );
+          await drawer
+            .getByRole("link", {
+              name: url === "/docs/" ? /Try demo/ : "About SiteKraken",
+            })
+            .waitFor();
+          await drawer
+            .getByRole("button", { name: "Switch to dark mode" })
+            .click();
+          await p.waitForSelector('html[data-theme="dark"]');
+          await drawer
+            .getByRole("button", { name: "Switch to light mode" })
+            .click();
+          await p.keyboard.press("Escape");
+          await drawer.waitFor({ state: "hidden" });
+        }
         if (url === "/") {
           assert.equal(await p.locator(".jump").isVisible(), false);
-          const menu = p.getByRole("button", { name: "Menu", exact: true });
-          const drawer = p.getByRole("dialog", { name: "Menu", exact: true });
+          const menu = p.getByRole("button", {
+            name: "Open menu",
+            exact: true,
+          });
+          const drawer = p.getByRole("dialog", { name: "Site navigation" });
           const changeTheme = async (mode) => {
             if (width === 390) {
               await menu.click();
@@ -194,7 +237,7 @@ const base = origin + prefix;
               );
             }, name);
             if (name === "Feedback") {
-              await p.evaluate(() => window.scrollBy(0, 20));
+              await p.evaluate(() => window.scrollBy(0, 120));
               await p.waitForFunction(() => {
                 const analytics =
                   document.querySelector(
@@ -426,6 +469,36 @@ const base = origin + prefix;
       }
     }
     assert.deepEqual(errors, []);
+    const early = await browser.newPage({
+      viewport: { width: 390, height: 800 },
+    });
+    let resumePreview;
+    const previewGate = new Promise((resolve) => {
+      resumePreview = resolve;
+    });
+    await early.route("**/about/preview.js", async (route) => {
+      await previewGate;
+      await route.continue();
+    });
+    try {
+      await early.goto(base + "/", { waitUntil: "commit" });
+      await early.waitForFunction(() => {
+        const links = document.querySelectorAll("header [data-mobile-nav]");
+        const trigger = document.querySelector(".mobile-nav-toggle");
+        return (
+          links.length === 3 &&
+          trigger &&
+          getComputedStyle(trigger).display !== "none" &&
+          Array.from(links).every(
+            (item) => getComputedStyle(item).display === "none",
+          )
+        );
+      });
+      assert.equal(await early.locator("#mobile-nav").count(), 0);
+    } finally {
+      resumePreview();
+      await early.close();
+    }
   } finally {
     server.kill();
     await browser.close();
