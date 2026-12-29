@@ -9,11 +9,14 @@
   </head>
   <body>
     <header>
-      <nav>
+      <nav class="site-nav" aria-label="Main">
         <a class="lock" href="/about/"
-          ><img src="/logos/kraken-small.svg" width="35" alt="" />SiteKraken</a
-        ><a href="/docs/">Docs</a
-        ><a class="primary" href="/demo/">Live demo ↗</a>
+          ><img src="/logos/kraken-small.svg" alt="" width="35" />SiteKraken</a
+        >
+        <a class="desktop" href="/about/#analytics">Features</a
+        ><a class="desktop" href="/docs/#hosting">Self-hosting</a
+        ><a href="/docs/" aria-current="page">Docs</a
+        ><a class="primary" href="/demo/">Try demo ↗</a>
         <a
           class="nav-repo"
           href="https://github.com/sitekraken/sitekraken"
@@ -106,8 +109,9 @@ docker compose ps</pre>
           last 90 days. Customize the copy under <b>Cookie banner</b>.
         </p>
         <p>
-          Page views and live presence can begin before a choice. With cookies
-          enabled and the banner off, recognition begins immediately. For an
+          When <b>Require consent before tracking</b> is enabled, page views,
+          live presence, clicks, journeys, and widget interactions
+          wait for approval. Visitors can still choose to send feedback. This applies with visitor cookies on or off. For an
           external consent manager, disable the built-in banner and load the
           script only after the required permission. On withdrawal, clear stored
           IDs and reload without the tracker. This also withholds bundled
@@ -117,15 +121,14 @@ docker compose ps</pre>
           Bounce rate uses a random visit ID in session storage, even with
           cookies off. It resets after 30 minutes away from the tab. The ID
           links only the visit start and first engagement signal. Raw signals
-          follow the 90-day event retention period. With both cookie recognition
-          and the built-in banner enabled, measurement waits for consent.
-          Browsers blocking session storage are excluded.
+          follow the 90-day event retention period. When consent is required,
+          measurement waits for approval. Browsers blocking session storage are
+          excluded.
         </p>
         <p>
-          Enable <b>Show Cookie settings button</b> under
-          <b>Settings → Cookie banner</b>
-          to let visitors reopen the banner after they accept or decline. The
-          button displays only a cookie icon by default. You can upload a custom
+          Visitors can reopen the built-in banner using <b>Cookie settings</b>
+          after they accept or decline. The button displays a cookie icon by
+          default. In <b>Settings → Cookie banner</b>, you can upload a custom
           icon, add a visible label, or change the standalone button’s color. To
           reopen the built-in banner from a privacy link, run this after the
           tracker loads.
@@ -145,8 +148,8 @@ docker compose ps</pre>
         <p>
           Enable <b>Track visitor journeys</b> for tab-level sequences, sections
           and scroll depth. It uses session storage without an extra prompt.
-          With cookie recognition and the banner both on, clicks and journeys
-          wait for consent.
+          When consent is required, clicks and journeys start only after
+          approval.
         </p>
         <p>
           Single-page apps should fire this once after each route change,
@@ -159,7 +162,10 @@ docker compose ps</pre>
           color and icon. Leave branding empty to hide it. Feedback defaults to
           five points. Pick a maximum from 2 to 10 and label both ends of the
           scale. Turn off <b>Show numeric rating</b> for text-only feedback.
-          Reload the tracked page to see changes.
+          The form tells visitors what is sent when they submit feedback.
+          Feedback submission works regardless of analytics consent. Widget
+          interaction counts still follow the site's consent settings. Reload
+          the tracked page to see changes.
         </p>
         <h3 id="website-tools">Website tools button</h3>
         <p>
@@ -171,9 +177,8 @@ docker compose ps</pre>
         </p>
         <p>
           The button follows the accessibility button’s side setting. Cookie
-          settings appears after a visitor accepts or declines and requires
-          <b>Show Cookie settings button</b> to be enabled. The initial cookie
-          banner still appears on its own.
+          settings appears after a visitor accepts or declines. The initial
+          consent banner appears on its own.
         </p>
         <h3 id="alert-banner">Alert banner</h3>
         <p>
@@ -208,36 +213,30 @@ docker compose ps</pre>
         </p>
         <h3 id="mcp-oauth">Configure OAuth for MCP</h3>
         <p>
-          Set these variables in your Compose <code>.env</code> or on your
-          standalone service in Render. Redeploy, then check the active
-          authentication mode under <b>Settings → MCP connection</b>.
-          Configuring an issuer switches the gateway to OAuth.
+          As the server owner, open <b>Settings → MCP connection</b> and
+          select <b>Configure OAuth</b>. Save the form to switch the gateway to
+          OAuth for all MCP-enabled sites. The change takes effect immediately.
         </p>
         <ul>
+          <li>Enter your provider’s HTTPS issuer URL.</li>
           <li>
-            <code>MCP_OAUTH_ISSUER</code> is your provider’s HTTPS issuer URL.
+            Enter your public HTTPS MCP URL ending in <code>/bridge/mcp</code>.
+            The provider must include this exact URL in the token audience.
           </li>
+          <li>Enter the provider’s public HTTPS token introspection URL.</li>
+          <li>Enter the confidential introspection client ID and secret.</li>
           <li>
-            <code>MCP_OAUTH_RESOURCE</code> is your public HTTPS MCP URL ending
-            in <code>/bridge/mcp</code>. The provider must issue access tokens
-            with this exact resource in the audience.
-          </li>
-          <li>
-            <code>MCP_OAUTH_INTROSPECTION_URL</code> is the provider’s HTTPS
-            token introspection endpoint.
-          </li>
-          <li>
-            <code>MCP_OAUTH_CLIENT_ID</code> and
-            <code>MCP_OAUTH_CLIENT_SECRET</code> identify the confidential
-            client authorized to introspect tokens. Keep these credentials on
-            the server.
-          </li>
-          <li>
-            <code>MCP_OAUTH_SCOPE</code> defaults to
-            <code>analytics:read</code>. Grant this scope only to identities
-            that should be able to read every MCP-enabled site.
+            Set one required scope, such as <code>analytics:read</code>. Grant
+            it only to identities that should have access to every MCP-enabled site.
           </li>
         </ul>
+        <p>
+          The dashboard write encrypts the secret using a key derived from
+          <code>MCP_BACKEND_SECRET</code>. If you rotate that deployment secret,
+          enter the OAuth client secret again. Removing dashboard OAuth restores
+          your deployment’s OAuth environment settings, or shared-token mode
+          if no issuer is configured.
+        </p>
         <p>
           Your provider and MCP client must support OAuth discovery and resource
           audiences. Register the MCP client with your provider if it requires

@@ -163,26 +163,21 @@ function play() {
   chat.classList.add("play");
 }
 ask("path");
-const observer = new IntersectionObserver(
-  (entries) => {
-    if (entries[0].isIntersecting) {
-      play();
-      observer.disconnect();
-    }
-  },
-  { threshold: 0.4 },
-);
-observer.observe(chat);
 for (const button of document.querySelectorAll("[data-topic]")) {
   button.onclick = () => {
-    observer.disconnect();
     ask(button.dataset.topic);
     play();
   };
 }
+const codingPrompt = $("#prompt-text").textContent.trim().replace(/\s+/g, " ");
+for (const link of document.querySelectorAll("[data-prompt-link]")) {
+  const url = new URL(link.href);
+  url.searchParams.set("q", codingPrompt);
+  link.href = url.href;
+}
 $("#copy-prompt").onclick = async () => {
   try {
-    await navigator.clipboard.writeText($("#prompt-text").textContent.trim());
+    await navigator.clipboard.writeText(codingPrompt);
     $("#copy-status").textContent = "Copied";
   } catch {
     $("#copy-status").textContent =

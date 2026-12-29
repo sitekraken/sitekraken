@@ -61,23 +61,36 @@
     return { ...data, path };
   }
   function post(data) {
+    const requiresApproval = config.banner && data.kind !== "feedback";
+    if (requiresApproval && !canTrack())
+      return Promise.resolve(new Response(null, { status: 403 }));
     return send({
       method: "POST",
       keepalive: true,
-      body: JSON.stringify(normalize(data)),
+      body: JSON.stringify(
+        normalize({ ...data, ...(requiresApproval && { consented: true }) }),
+      ),
     });
   }
   let pending = [],
     timer;
   function flush() {
     clearTimeout(timer);
+    if (!canTrack()) {
+      pending = [];
+      return;
+    }
     if (!pending.length) return;
     const body = JSON.stringify(pending);
     pending = [];
     send({ method: "POST", keepalive: true, body }).catch(() => {});
   }
   function record(data) {
-    const item = normalize(data);
+    if (!canTrack()) return;
+    const item = normalize({
+      ...data,
+      ...(config.banner && { consented: true }),
+    });
     if (
       pending.length >= 20 ||
       new Blob([JSON.stringify([...pending, item])]).size > 8000
@@ -91,7 +104,7 @@
     if (document.hidden) flush();
   });
   function view() {
-    if (privateMode) return;
+    if (!canTrack()) return;
     const host = document.referrer && new URL(document.referrer).hostname;
     let identifier = "";
     try {
@@ -109,43 +122,45 @@
         innerWidth < 640 ? "Mobile" : innerWidth < 1024 ? "Tablet" : "Desktop",
     });
   }
-  view();
-  if (!privateMode) {
-    const tab = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) =>
+  let tab,
+    heartbeat,
+    journey,
+    tracking = false;
+  function pulse() {
+    if (!canTrack() || document.hidden) return;
+    tab ||= Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) =>
       x.toString(16).padStart(2, "0"),
     ).join("");
-    const pulse = () => {
-      if (!document.hidden) post({ kind: "pulse", tab }).catch(() => {});
-    };
-    pulse();
-    window.addEventListener("pagehide", () =>
-      post({ kind: "leave", tab }).catch(() => {}),
-    );
-    window.addEventListener("pageshow", (e) => {
-      if (e.persisted) pulse();
-    });
-    document.addEventListener("visibilitychange", pulse);
-    let heartbeat;
-    function schedule() {
-      clearTimeout(heartbeat);
-      if (!document.hidden)
-        heartbeat = setTimeout(
-          () => {
-            pulse();
-            schedule();
-          },
-          navigator.connection?.saveData ? 60000 : 40000 + Math.random() * 5000,
-        );
-    }
-    document.addEventListener("visibilitychange", schedule);
-    schedule();
+    post({ kind: "pulse", tab }).catch(() => {});
   }
+  function schedulePresence() {
+    clearTimeout(heartbeat);
+    if (canTrack() && !document.hidden)
+      heartbeat = setTimeout(
+        () => {
+          pulse();
+          schedulePresence();
+        },
+        navigator.connection?.saveData ? 60000 : 40000 + Math.random() * 5000,
+      );
+  }
+  window.addEventListener("pagehide", () => {
+    if (tab && canTrack()) post({ kind: "leave", tab }).catch(() => {});
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      pulse();
+      schedulePresence();
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    pulse();
+    schedulePresence();
+  });
   window.addEventListener("sitekraken:view", view);
-  let journey;
-  const builtInConsent = config.banner && config.cookies;
   function canTrack() {
     if (privateMode) return false;
-    if (!builtInConsent) return true;
+    if (!config.banner) return true;
     try {
       return read("choice") === "yes";
     } catch {
@@ -169,7 +184,7 @@
     visit.elapsed += performance.now() - visibleSince;
     visibleSince = null;
     visit.last = Date.now();
-    saveVisit();
+    if (canTrack()) saveVisit();
   }
   function engage() {
     if (!visit || visit.active || !canTrack()) return;
@@ -239,19 +254,31 @@
     },
     { passive: true },
   );
-  async function updateJourney() {
+  async function updateTracking() {
+    const allowed = canTrack();
+    if (allowed && !tracking) {
+      view();
+      pulse();
+      schedulePresence();
+    }
+    if (!allowed) {
+      clearTimeout(timer);
+      clearTimeout(heartbeat);
+      pending = [];
+      tab = "";
+    }
+    tracking = allowed;
     syncVisit();
     if (!config.journeys || privateMode) return;
     if (!canTrack()) {
       journey?.stop();
-      pending = pending.filter((e) => !e.journey);
       return;
     }
     if (journey) return journey.resume();
     const { journeys } = await import(new URL("/journeys.js", url).href);
-    if (canTrack() && !journey) journey = journeys(prefix, record);
+    if (canTrack() && !journey) journey = journeys(prefix, record, canTrack);
   }
-  await updateJourney();
+  await updateTracking();
   if (config.clicks !== false && !privateMode) {
     const selector =
       'a[href],area[href],button,[role="button"],[role="link"],input[type="submit"],input[type="button"],input[type="image"],[data-sk-click="button"],[data-sk-click="link"]';
@@ -323,16 +350,16 @@
     !config.alert &&
     !config.feedback &&
     !config.accessibility &&
-    !(config.cookies && config.banner && !privateMode)
+    !(config.banner && !privateMode)
   )
     return;
   const { mount } = await import(new URL("/widgets.js", url).href);
   const usage = (kind, target) => {
-    if (!privateMode) record({ kind, target, path: "/" });
+    record({ kind, target, path: "/" });
   };
   mount({
     usage,
-    updateJourney,
+    updateTracking,
     config,
     url,
     id,

@@ -128,7 +128,7 @@ export function mount({
   read,
   set,
   visitor,
-  updateJourney,
+  updateTracking,
   privateMode,
   post,
 }) {
@@ -305,8 +305,8 @@ export function mount({
     add(content, "p", config.alert_text);
   }
   let cookiePanel;
-  const cookies = config.cookies && config.banner && !privateMode;
-  if (cookies) {
+  const requiresConsent = config.banner && !privateMode;
+  if (requiresConsent) {
     const panel = add(root, "section");
     cookiePanel = panel;
     const text = add(panel, "div");
@@ -319,35 +319,31 @@ export function mount({
     add(text, "p", copy.banner_message);
     const row = add(panel, "div", "", "row");
     const preferencesLabel = config.banner_preferences_label?.trim();
-    const preferences = config.banner_preferences_button
-      ? button(
-          toolsPanel || nav,
-          "",
-          openPreferences,
-          preferencesLabel ? "cookie-settings" : "cookie-settings icon-only",
-        )
-      : null;
-    if (preferences) {
-      preferences.setAttribute("aria-controls", panel.id);
-      preferences.setAttribute(
-        "aria-label",
-        preferencesLabel || "Cookie settings",
-      );
-      if (!grouped)
-        theme(preferences, config.banner_preferences_color || "#ffffff");
-      addWidgetIcon(
-        preferences,
-        "banner_preferences",
-        "/cookie-icon.svg",
-        !grouped && preferences.style.getPropertyValue("--ink") === "white",
-      );
-      if (preferencesLabel) add(preferences, "span", preferencesLabel);
-    }
+    const preferences = button(
+      toolsPanel || nav,
+      "",
+      openPreferences,
+      preferencesLabel ? "cookie-settings" : "cookie-settings icon-only",
+    );
+    preferences.setAttribute("aria-controls", panel.id);
+    preferences.setAttribute(
+      "aria-label",
+      preferencesLabel || "Cookie settings",
+    );
+    if (!grouped)
+      theme(preferences, config.banner_preferences_color || "#ffffff");
+    addWidgetIcon(
+      preferences,
+      "banner_preferences",
+      "/cookie-icon.svg",
+      !grouped && preferences.style.getPropertyValue("--ink") === "white",
+    );
+    if (preferencesLabel) add(preferences, "span", preferencesLabel);
     let openedFromButton = false;
     function openPreferences(event) {
       openedFromButton = event?.currentTarget === preferences;
       panel.hidden = false;
-      if (preferences) preferences.hidden = true;
+      preferences.hidden = true;
       setToolsOpen(false);
       syncLauncher();
       heading.focus({ preventScroll: true });
@@ -359,21 +355,19 @@ export function mount({
         else set("id", "");
       } catch {}
       panel.hidden = true;
-      if (preferences) {
-        preferences.hidden = false;
-        syncLauncher();
-        if (openedFromButton)
-          (launcher || preferences).focus({ preventScroll: true });
-      }
+      preferences.hidden = false;
+      syncLauncher();
+      if (openedFromButton)
+        (launcher || preferences).focus({ preventScroll: true });
       openedFromButton = false;
-      usage("consent", allow ? "Allowed" : "Declined");
-      updateJourney?.();
+      updateTracking();
+      if (allow) usage("consent", "Allowed");
     }
     button(row, copy.banner_decline, () => choose(false));
     button(row, copy.banner_allow, () => choose(true));
     window.addEventListener("sitekraken:consent", openPreferences);
     panel.hidden = hasSavedChoice();
-    if (preferences) preferences.hidden = !panel.hidden;
+    preferences.hidden = !panel.hidden;
     function hasSavedChoice() {
       try {
         const choice = read("choice");
@@ -465,6 +459,13 @@ function feedback(dialog, config, post, track) {
   input.maxLength = 1000;
   input.required = true;
   input.placeholder = "What worked well? What could be better?";
+  add(
+    form,
+    "small",
+    enabled
+      ? "Sending shares your message, the page path, and any rating you choose with the site owner."
+      : "Sending shares your message and the page path with the site owner.",
+  );
   const notice = add(form, "p");
   notice.setAttribute("role", "alert");
   notice.id = "feedback-notice";

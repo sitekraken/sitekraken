@@ -1,5 +1,6 @@
 """Stateless MCP gateway. No database credentials or dashboard sessions."""
 
+import asyncio
 import os
 import re
 import secrets
@@ -16,27 +17,43 @@ mcp = FastMCP("SiteKraken", stateless_http=True, json_response=True)
 app = mcp.streamable_http_app()
 
 
-oauth = OAuthSettings.from_environment()
+environment_oauth = OAuthSettings.from_environment()
 shared_token = os.getenv("MCP_TOKEN", "")
-if not oauth and not shared_token:
-    raise ValueError("Set MCP_TOKEN or configure MCP OAuth")
+metadata_path = "/.well-known/oauth-protected-resource/bridge/mcp"
+backend_url = f"http://{os.getenv('API_HOST', 'api')}:8000/internal/"
+backend_auth = {"Authorization": "Bearer " + os.environ["MCP_BACKEND_SECRET"]}
 
 
-async def oauth_metadata(request):
-    return JSONResponse(oauth.metadata())
-
-
-if oauth:
-    app.routes.insert(
-        0, Route("/.well-known/oauth-protected-resource/bridge/mcp", oauth_metadata)
+async def current_oauth():
+    async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+        response = await client.get(backend_url + "mcp-config", headers=backend_auth)
+        response.raise_for_status()
+        settings = response.json()
+    return (
+        OAuthSettings(**settings, public_only=True) if settings else environment_oauth
     )
 
 
+async def oauth_metadata(request):
+    oauth = request.state.oauth
+    return JSONResponse(oauth.metadata()) if oauth else Response(status_code=404)
+
+
+app.routes.insert(0, Route(metadata_path, oauth_metadata))
+
+
 async def authorize(request, call_next):
-    if oauth and request.url.path == "/.well-known/oauth-protected-resource/bridge/mcp":
+    try:
+        oauth = await current_oauth()
+    except (httpx.HTTPError, ValueError):
+        return Response(status_code=503)
+    if request.url.path == metadata_path:
+        request.state.oauth = oauth
         return await call_next(request)
     authorization = request.headers.get("authorization", "")
     if not oauth:
+        if not shared_token:
+            return Response(status_code=503)
         expected = "Bearer " + shared_token
         if not secrets.compare_digest(authorization.encode(), expected.encode()):
             return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
@@ -50,9 +67,9 @@ async def authorize(request, call_next):
             status_code=401, headers={"WWW-Authenticate": oauth.challenge()}
         )
     try:
-        async with introspection_client() as client:
+        async with asyncio.timeout(10), introspection_client() as client:
             error = await oauth.introspect(match[1], client)
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError, OSError):
         return Response(status_code=503)
     if error:
         return Response(
@@ -63,11 +80,11 @@ async def authorize(request, call_next):
 
 
 async def read(**params):
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
         response = await client.get(
-            f"http://{os.getenv('API_HOST', 'api')}:8000/internal/reports",
+            backend_url + "reports",
             params=params,
-            headers={"Authorization": "Bearer " + os.environ["MCP_BACKEND_SECRET"]},
+            headers=backend_auth,
         )
         response.raise_for_status()
         return response.json()

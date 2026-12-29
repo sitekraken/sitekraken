@@ -22,7 +22,7 @@ OPTIONS = {
     "Focus outline",
 }
 ALLOWED = {
-    "consent": {"Allowed", "Declined"},
+    "consent": {"Allowed"},
     "accessibility": {"Opened", "Closed", "Reset all"},
     "feedback_widget": {
         "Opened",
@@ -42,7 +42,7 @@ def row(key, config, event):
     module = "feedback" if event.kind == "feedback_widget" else "accessibility"
     enabled = config.get(module)
     if event.kind == "consent":
-        enabled = config.get("cookies") and config.get("banner")
+        enabled = config.get("banner")
     if not enabled or event.target not in ALLOWED[event.kind]:
         raise HTTPException(400)
     return {

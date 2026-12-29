@@ -65,22 +65,21 @@ async function run(browser, mode) {
     origins: [origin],
     cookies: mode !== "journey",
     banner: mode !== "journey",
-    banner_preferences_button: ["aggregate", "decline"].includes(mode),
     clicks: mode !== "off",
     journeys: mode === "journey",
   };
   const id = integration ? (await api("sites/new", "PUT", config)).id : mode;
   const page = await browser.newPage();
   const clicks = [];
+  const collected = [];
   page.setDefaultTimeout(6000);
   await page.route(base + "/**", async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (req.method() === "POST") {
-      const events = [JSON.parse(req.postData())]
-        .flat()
-        .filter((e) => ["link", "button"].includes(e.kind));
-      clicks.push(...events);
+      const events = [JSON.parse(req.postData())].flat();
+      collected.push(...events);
+      clicks.push(...events.filter((e) => ["link", "button"].includes(e.kind)));
     }
     if (integration) return route.continue();
     const headers = { "Access-Control-Allow-Origin": origin };
@@ -196,6 +195,22 @@ async function run(browser, mode) {
       assert.equal(edges.shellColor, edges.headerColor);
       assert.ok(edges.radius > 0);
       assert.ok(edges.focusInset < 0);
+      if (name === "Feedback") {
+        await dialog
+          .getByRole("textbox", { name: "Your feedback" })
+          .fill("Useful page");
+        await dialog.getByRole("button", { name: "Send feedback" }).click();
+        await dialog.getByText("Thank you for your feedback!").waitFor();
+        assert.deepEqual(collected, [
+          {
+            kind: "feedback",
+            message: "Useful page",
+            path: "/" + id,
+            rating: 0,
+            rating_scale: 5,
+          },
+        ]);
+      }
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       assert.equal(await launcher.getAttribute("aria-expanded"), "false");
       await launcher.click();
@@ -220,44 +235,40 @@ async function run(browser, mode) {
     assert.equal((await page.context().cookies()).length, 0);
     assert.equal(await preferences.isVisible(), false);
     await press(mode === "decline" ? "Decline" : "Accept cookies");
-    if (config.banner_preferences_button) {
-      if (grouped) {
-        config.global_widget_label = "Visit options";
-        config.global_widget_icon = true;
-        config.global_widget_color = "#efe6d5";
-      }
-      await page.reload();
-      if (grouped) {
-        const custom = page.getByRole("button", {
-          name: "Visit options",
-          exact: true,
-        });
-        await custom.waitFor();
-        assert.equal(await custom.innerText(), "Visit options");
-        assert.equal(
-          await custom.evaluate((el) => getComputedStyle(el).backgroundColor),
-          "rgb(239, 230, 213)",
-        );
-        await page.waitForFunction(() => {
-          const image = document
-            .querySelector("[data-sk-controls]")
-            .shadowRoot.querySelector(".tools-launcher img");
-          return (
-            image.src.endsWith("/global_widget.png") && image.naturalWidth > 0
-          );
-        });
-      }
-      await openPreferences();
-      await press(mode === "decline" ? "Accept cookies" : "Decline");
-      assert.equal(
-        (await page.context().cookies()).length,
-        mode === "decline" ? 2 : 1,
-      );
-      await openPreferences();
-      await press(mode === "decline" ? "Decline" : "Accept cookies");
-    } else {
-      assert.equal(await preferences.count(), 0);
+    if (grouped) {
+      config.global_widget_label = "Visit options";
+      config.global_widget_icon = true;
+      config.global_widget_color = "#efe6d5";
     }
+    await page.reload();
+    if (grouped) {
+      const custom = page.getByRole("button", {
+        name: "Visit options",
+        exact: true,
+      });
+      await custom.waitFor();
+      assert.equal(await custom.innerText(), "Visit options");
+      assert.equal(
+        await custom.evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(239, 230, 213)",
+      );
+      await page.waitForFunction(() => {
+        const image = document
+          .querySelector("[data-sk-controls]")
+          .shadowRoot.querySelector(".tools-launcher img");
+        return (
+          image.src.endsWith("/global_widget.png") && image.naturalWidth > 0
+        );
+      });
+    }
+    await openPreferences();
+    await press(mode === "decline" ? "Accept cookies" : "Decline");
+    assert.equal(
+      (await page.context().cookies()).length,
+      mode === "decline" ? 2 : 1,
+    );
+    await openPreferences();
+    await press(mode === "decline" ? "Decline" : "Accept cookies");
   }
   await press("Checkout");
   await press("Docs");

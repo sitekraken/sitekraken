@@ -247,36 +247,26 @@ function Content({ view, data, days, config }) {
     const count = (label) =>
       group("consent").find((row) => row.label === label)?.n || 0;
     const yes = count("Allowed"),
-      no = count("Declined"),
-      total = yes + no;
+      no = count("Declined");
     return (
       <Card title="Consent choices">
         <p>
-          {config.cookies && config.banner
-            ? "Built-in cookie banner enabled."
-            : "Built-in cookie banner is currently off."}{" "}
-          Each choice counts once, including changes. External banners are
-          excluded.
+          {config.banner
+            ? "The built-in consent banner is enabled."
+            : "The built-in consent banner is currently off."}{" "}
+          Only approvals are recorded now. Earlier declines may appear in
+          historical data.
         </p>
         <div className="decision">
           <span>
-            Allowed<b>{number(yes)}</b>
+            Recorded approvals<b>{number(yes)}</b>
           </span>
-          <span>
-            Declined<b>{number(no)}</b>
-          </span>
-          <span>
-            Allow rate
-            <b>{total ? ((100 * yes) / total).toFixed(1) + "%" : "—"}</b>
-          </span>
+          {no > 0 && (
+            <span>
+              Historical declines<b>{number(no)}</b>
+            </span>
+          )}
         </div>
-        {total ? (
-          <div className="split">
-            <div style={{ width: (100 * yes) / total + "%" }} />
-          </div>
-        ) : (
-          <p>No banner decisions recorded in this period.</p>
-        )}
       </Card>
     );
   }

@@ -41,6 +41,7 @@ async def migrate():
             singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
             owner bigint REFERENCES accounts(id));
         ALTER TABLE server_settings DROP COLUMN IF EXISTS public_registration;
+        ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS mcp_oauth jsonb;
         INSERT INTO server_settings DEFAULT VALUES ON CONFLICT DO NOTHING;
         DROP TABLE IF EXISTS bootstrap;
         DELETE FROM invites WHERE expires<=now();

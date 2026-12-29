@@ -8,6 +8,7 @@ import { websiteWizard } from "../app/static/wizard.js";
 import { editor, bindBanner } from "../app/static/banner-editor.js";
 import { appearance, bindAppearance } from "../app/static/appearance.js";
 import { enhance } from "../app/static/select.js";
+import { esc } from "../app/static/charts.js";
 
 const defaults = {
   name: "",
@@ -21,7 +22,6 @@ const defaults = {
 const toggles = [
   "cookies",
   "banner",
-  "banner_preferences_button",
   "clicks",
   "journeys",
   "global_widget_button",
@@ -61,6 +61,79 @@ function McpConnection() {
   }, []);
   if (failed) return <p>Could not load the MCP connection settings.</p>;
   if (!connection) return <p role="status">Loading MCP connection…</p>;
+  const saved = connection.source === "dashboard";
+  function editOAuth() {
+    const fields = [
+      ["issuer", "OAuth issuer URL", "url", connection.issuer, 512],
+      [
+        "resource",
+        "Public MCP server URL",
+        "url",
+        connection.resource ||
+          (location.protocol === "https:"
+            ? location.origin + "/bridge/mcp"
+            : ""),
+        512,
+      ],
+      [
+        "introspection_url",
+        "Token introspection URL",
+        "url",
+        connection.introspection_url,
+        512,
+      ],
+      [
+        "client_id",
+        "Introspection client ID",
+        "text",
+        connection.client_id,
+        512,
+      ],
+      ["client_secret", "Introspection client secret", "password", "", 4096],
+      [
+        "scope",
+        "Required OAuth scope",
+        "text",
+        connection.scope || "analytics:read",
+        128,
+      ],
+    ];
+    const inputs = fields
+      .map(
+        ([name, label, type, value, max]) =>
+          `<label>${label}<input name="${name}" type="${type}" value="${esc(value || "")}" maxlength="${max}"
+          ${
+            name === "client_secret" && saved
+              ? 'placeholder="Leave blank to keep the current secret"'
+              : "required"
+          } ${type === "password" ? 'autocomplete="new-password"' : ""}></label>`,
+      )
+      .join("");
+    modal(
+      "Configure MCP OAuth",
+      `<p>Use a provider that supports token introspection with HTTP Basic client authentication. The required scope grants access to all MCP-enabled sites on this server.</p>
+        <form id="mcp-oauth-form">${inputs}<button class="black">Save OAuth settings</button></form>`,
+      async (values) => {
+        setConnection(
+          await api("mcp-config", "PUT", Object.fromEntries(values)),
+        );
+        document.querySelector("#mcp-oauth-form")?.closest("dialog").close();
+        toast("MCP OAuth settings saved");
+      },
+    );
+  }
+  function removeOAuth() {
+    modal(
+      "Remove dashboard OAuth settings",
+      '<p>This removes the saved OAuth credentials and returns MCP to its deployment settings.</p><form id="remove-oauth-form"><button class="black">Remove OAuth settings</button></form>',
+      async () => {
+        await api("mcp-config", "DELETE");
+        setConnection(await api("mcp-config"));
+        document.querySelector("#remove-oauth-form")?.closest("dialog").close();
+        toast("MCP OAuth settings removed");
+      },
+    );
+  }
   return (
     <>
       <p>
@@ -82,8 +155,20 @@ function McpConnection() {
         Enabling MCP includes this site’s aggregate reports for clients
         authorized by your server.
       </p>
+      {connection.editable && (
+        <div className="mcp-actions">
+          <button type="button" onClick={editOAuth}>
+            {saved ? "Edit OAuth settings" : "Configure OAuth"}
+          </button>
+          {saved && (
+            <button type="button" onClick={removeOAuth}>
+              Remove OAuth settings
+            </button>
+          )}
+        </div>
+      )}
       <p>
-        <a href="/docs/#mcp-oauth">Configure OAuth for MCP</a>
+        <a href="/docs/#mcp-oauth">Learn more about MCP OAuth</a>
       </p>
     </>
   );
@@ -195,8 +280,8 @@ export function Settings({ id, config: initial = defaults, onSave }) {
               )}
               <p>
                 Combines enabled Accessibility, Feedback and Cookie settings
-                controls. Cookie settings appears after a choice when its button
-                is enabled.
+                controls. Cookie settings appears after a visitor makes a choice
+                in the built-in banner.
               </p>
               <div className="global-widget-branding">
                 <label>
@@ -229,10 +314,16 @@ export function Settings({ id, config: initial = defaults, onSave }) {
             <article id="privacy">
               <h2>Privacy</h2>
               {toggle("cookies", "Recognize visitors with a 90-day cookie")}
-              {toggle("banner", "Ask before setting cookies")}
               <p>
-                With cookies on and the banner off, tracking cookies start
-                immediately. Page views can be recorded before consent.
+                Optional. This cookie helps SiteKraken recognize the same
+                browser on repeat visits for visitor counts. Page views and
+                bounce rate work with it off.
+              </p>
+              {toggle("banner", "Require consent before tracking")}
+              <p>
+                When enabled, visitors must allow tracking before SiteKraken
+                records activity. This also applies when visitor cookies are
+                off.
               </p>
               {toggle("clicks", "Track link and button clicks")}
               <p>
@@ -248,14 +339,9 @@ export function Settings({ id, config: initial = defaults, onSave }) {
             </article>
             <article id="banner">
               <h2>Cookie banner</h2>
-              {toggle(
-                "banner_preferences_button",
-                "Show Cookie settings button",
-              )}
               <p>
-                Visitors can reopen the banner after accepting or declining.
-                Enable cookie recognition and the built-in banner to use this
-                button.
+                When the built-in banner is enabled, visitors can reopen it
+                after accepting or declining.
               </p>
               <div className="cookie-button-branding">
                 <label>

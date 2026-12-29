@@ -80,6 +80,37 @@ const base = origin + prefix;
             assert.equal(await p.locator(href + " + .widget-card").count(), 1);
           }
           assert.equal(await p.locator("#comparison").count(), 0);
+          const prompt = (await p.locator("#prompt-text").innerText()).trim();
+          for (const [name, host, path] of [
+            ["Open in ChatGPT", "chatgpt.com", "/"],
+            ["Open in Claude", "claude.ai", "/new"],
+          ]) {
+            const link = p.getByRole("link", { name, exact: true });
+            await p.waitForFunction(
+              (hostname) =>
+                Array.from(
+                  document.querySelectorAll("[data-prompt-link]"),
+                ).some(
+                  (item) =>
+                    item.hostname === hostname && item.search.includes("q="),
+                ),
+              host,
+            );
+            const destination = new URL(await link.getAttribute("href"));
+            assert.equal(destination.hostname, host);
+            assert.equal(destination.pathname, path);
+            assert.equal(destination.searchParams.get("q"), prompt);
+          }
+          await p
+            .context()
+            .grantPermissions(["clipboard-read", "clipboard-write"]);
+          await p
+            .getByRole("button", { name: "Copy prompt", exact: true })
+            .click();
+          assert.equal(
+            await p.evaluate(() => navigator.clipboard.readText()),
+            prompt,
+          );
           assert.equal(
             await p
               .locator("h1,h2")
@@ -108,6 +139,9 @@ const base = origin + prefix;
             "none",
           );
           await p.emulateMedia({ reducedMotion: "no-preference" });
+          await p.locator(".conversation").scrollIntoViewIfNeeded();
+          await p.waitForSelector(".insights.scroll-reveal");
+          assert.equal(await p.locator(".conversation.play").count(), 0);
           await p.click('[data-topic="device"]');
           await p.getByText(/Desktop accounted/).waitFor();
           assert.equal(await p.locator("#breakdown div").count(), 3);
@@ -200,7 +234,7 @@ const base = origin + prefix;
           );
           for (const [name, selector, min] of [
             ["Feedback", ".response", 10],
-            ["Consent", ".decision b", 3],
+            ["Consent", ".decision b", 2],
             ["Accessibility", "#reports tbody tr", 8],
             ["Journeys", "#reports details", 10],
             ["Traffic history", ".month-row", 24],

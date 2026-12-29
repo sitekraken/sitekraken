@@ -242,10 +242,6 @@ footer {
   border-radius: 50%;
   background: var(--views);
 }
-.legend .secondary {
-  margin-left: 14px;
-  background: var(--visitors);
-}
 svg.chart {
   width: 100%;
   display: block;
@@ -1115,8 +1111,8 @@ header a {
   box-shadow: 0 1px 3px #0003;
 }
 #siteForm .toggle input:checked {
-  background: #111;
-  border-color: #111;
+  background: #08784b;
+  border-color: #08784b;
 }
 .toggle input:checked::before {
   transform: translateX(18px);
@@ -1544,13 +1540,29 @@ summary .month-row {
 .appearance .preview[data-light="true"] img[src^="/"] {
   filter: none;
 }
-#banner:has([name="banner_preferences_button"]:not(:checked)) .cookie-button-branding {
-  display: none;
-}
 .cookie-button-branding > label {
   display: block;
   margin-top: 16px;
   font-weight: 500;
+}
+.mcp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+#mcp-oauth-form,
+#remove-oauth-form {
+  display: grid;
+  gap: 14px;
+}
+#mcp-oauth-form label {
+  margin-top: 0;
+}
+#mcp-oauth-form button,
+#remove-oauth-form button {
+  justify-self: start;
+  margin-top: 4px;
 }
 
 

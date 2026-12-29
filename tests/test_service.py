@@ -310,13 +310,36 @@ class ServiceTests(unittest.TestCase):
         history = "/api/history/" + key
         self.assertEqual(self.http.get(history).status_code, 401)
         self.assertEqual(self.http.get(history, headers=self.viewer).status_code, 403)
+        self.assertEqual(
+            self.http.post(
+                "/collect/" + key,
+                headers=self.origin,
+                json={"kind": "view", "path": "/"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.http.post(
+                "/collect/" + key,
+                headers=self.origin,
+                json={"kind": "feedback_widget", "target": "Opened", "path": "/"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.http.post(
+                "/collect/" + key,
+                headers=self.origin,
+                json={"kind": "feedback", "message": "Useful page", "path": "/"},
+            ).status_code,
+            202,
+        )
         result = self.http.post(
             "/collect/" + key,
             headers=self.origin,
             json=[
-                event,
-                {**event, "target": "Declined"},
-                {"kind": "view", "path": "/"},
+                {**event, "consented": True},
+                {"kind": "view", "path": "/", "consented": True},
             ],
         )
         self.assertEqual(result.status_code, 202)
@@ -331,8 +354,64 @@ class ServiceTests(unittest.TestCase):
         report = self.http.get("/api/report/" + key, headers=self.admin).json()
         self.assertEqual(
             {r["label"]: r["n"] for r in report["widgets"]},
-            {"Allowed": 1, "Declined": 1},
+            {"Allowed": 1},
         )
+        self.assertEqual(report["feedback"][0]["message"], "Useful page")
+
+    def test_mcp_oauth_configuration(self):
+        path = "/api/mcp-config"
+        metadata = "/.well-known/oauth-protected-resource/bridge/mcp"
+        resource = "https://analytics.example.org/bridge/mcp"
+        config = {
+            "issuer": "https://accounts.example.org",
+            "resource": resource,
+            "introspection_url": "https://accounts.example.org/introspect",
+            "client_id": "test-client",
+            "client_secret": secrets.token_urlsafe(),
+            "scope": "analytics:read",
+        }
+        try:
+            self.assertEqual(
+                self.http.put(path, headers=self.viewer, json=config).status_code, 403
+            )
+            result = self.http.put(
+                path, headers=self.admin, json={**config, "client_secret": "x" * 4097}
+            )
+            self.assertEqual(result.status_code, 422)
+            self.assertNotIn("x" * 100, result.text)
+            result = self.http.put(path, headers=self.admin, json=config)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["source"], "dashboard")
+            self.assertNotIn("client_secret", result.json())
+            self.assertNotIn(
+                "client_secret", self.http.get(path, headers=self.admin).json()
+            )
+            self.assertNotIn(
+                "client_id", self.http.get(path, headers=self.viewer).json()
+            )
+            self.assertEqual(self.http.get("/internal/mcp-config").status_code, 404)
+            self.assertEqual(self.http.get(metadata).json()["resource"], resource)
+            challenge = self.http.post("/bridge/mcp").headers["WWW-Authenticate"]
+            self.assertIn("https://analytics.example.org" + metadata, challenge)
+            self.assertEqual(
+                self.http.put(
+                    path,
+                    headers=self.admin,
+                    json={**config, "scope": "site:read", "client_secret": ""},
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.http.get(metadata).json()["scopes_supported"], ["site:read"]
+            )
+            self.assertEqual(
+                self.http.delete(path, headers=self.viewer).status_code, 403
+            )
+        finally:
+            self.assertEqual(
+                self.http.delete(path, headers=self.admin).status_code, 204
+            )
+        self.assertEqual(self.http.get(metadata).status_code, 404)
 
     def test_mcp(self):
         path = "/bridge/mcp"

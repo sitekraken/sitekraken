@@ -13,7 +13,7 @@ body {
 .skip:focus {
   top: 8px;
 }
-.tour nav:not(.jump) {
+.tour nav:not(.jump, .site-nav) {
   width: min(1440px, 94%);
   gap: 32px;
   height: 76px;
@@ -34,7 +34,7 @@ body {
   border-radius: 40px;
   padding: 13px 24px;
 }
-.tour header .primary {
+.tour header nav:not(.site-nav) .primary {
   padding: 10px 19px;
 }
 .hero,
@@ -43,7 +43,7 @@ body {
   text-align: center;
 }
 .hero {
-  padding: clamp(38px, 5vw, 84px) 0 28px;
+  padding: clamp(38px, 5vw, 84px) 0 clamp(40px, 3.6vw, 48px);
 }
 .hero .category {
   display: flex;
@@ -585,7 +585,7 @@ body {
   font-size: 18px;
 }
 @media (max-width: 840px) {
-  .tour nav:not(.jump) {
+  .tour nav:not(.jump, .site-nav) {
     gap: 17px;
   }
   .desktop {
@@ -631,10 +631,10 @@ body {
   }
 }
 @media (max-width: 540px) {
-  .tour header .primary {
+  .tour header nav:not(.site-nav) .primary {
     padding: 9px 12px;
   }
-  .tour nav:not(.jump) {
+  .tour nav:not(.jump, .site-nav) {
     height: 65px;
     gap: 12px;
   }
@@ -844,10 +844,49 @@ body {
   font-size: 19px;
   margin: 14px 0 20px;
 }
-.prompt button {
-  background: black;
-  color: white;
-  margin-right: 10px;
+.prompt-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.prompt-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prompt-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #dbe2ed;
+  border-radius: 11px;
+  background: #f8faff;
+  color: #182641;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.prompt-providers img {
+  flex: none;
+}
+.tour .prompt-actions :is(a, button):hover {
+  background: #ebf1fb;
+  text-decoration: none;
+}
+#copy-prompt {
+  width: 42px;
+  padding: 0;
+}
+#copy-status {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+#copy-status:empty {
+  display: none;
 }
 .attribution {
   text-align: center;
@@ -881,14 +920,11 @@ body {
   .scroll-reveal:focus-within {
     animation: none;
   }
-  .play #question {
-    animation: appear 0.32s ease-out both;
-  }
   .play .thinking {
-    animation: think 0.42s 0.32s alternate 2;
+    animation: think 0.3s alternate 2;
   }
   .play .answer {
-    animation: appear 0.38s 1.16s both;
+    animation: appear 0.3s 0.6s both;
   }
   @keyframes appear {
     from {

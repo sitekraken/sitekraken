@@ -56,9 +56,7 @@ export function websiteWizard(form) {
     ][step];
     for (const article of articles)
       article.hidden = !visible.includes(article.id);
-    byId("banner").hidden =
-      step !== 1 || !fields.cookies.checked || !fields.banner.checked;
-    fields.banner.closest("label").hidden = !fields.cookies.checked;
+    byId("banner").hidden = step !== 1 || !fields.banner.checked;
     for (const id of modules)
       byId(id).querySelector(".module-fields").hidden = !fields[id].checked;
   }
@@ -74,6 +72,7 @@ export function websiteWizard(form) {
     };
     row("Website", name.value);
     row("Allowed origins", origins.value.trim() || "None · tracking blocked");
+    row("Tracking", fields.banner.checked ? "After consent" : "On page load");
     row(
       "Cookie recognition",
       !fields.cookies.checked
@@ -148,7 +147,6 @@ export function websiteWizard(form) {
   });
   form.addEventListener("change", (e) => {
     if (e.target.type !== "checkbox") return;
-    if (!fields.cookies.checked) fields.banner.checked = false;
     for (const key of modules) {
       if (fields[key].checked) continue;
       for (const input of byId(key).querySelectorAll(

@@ -2,7 +2,6 @@ import asyncio
 import base64
 import json
 import logging
-import os
 import secrets
 import struct
 import time
@@ -11,14 +10,18 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.exception_handlers import http_exception_handler
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from redis.exceptions import RedisError
 
-from . import auth, clicks, metrics, store, stream, team, widget_events
+from . import auth, clicks, mcp_config, metrics, store, stream, team, widget_events
 from .limits import source, throttle
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -31,7 +34,6 @@ class Site(BaseModel):
     journeys: bool = False
     cookies: bool = False
     banner: bool = False
-    banner_preferences_button: bool = False
     banner_preferences_label: str = Field(default="", max_length=32)
     banner_preferences_color: str = Field(
         default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$"
@@ -137,6 +139,19 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.router)
 app.include_router(team.router)
+app.include_router(mcp_config.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    if request.url.path == "/api/mcp-config":
+        return JSONResponse(
+            {"detail": [{k: e[k] for k in ("loc", "msg")} for e in exc.errors()]},
+            status_code=422,
+        )
+    return await request_validation_exception_handler(request, exc)
+
+
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
 
 
@@ -244,18 +259,6 @@ async def guard(request: Request, call_next):
     return response
 
 
-@app.get("/api/mcp-config")
-async def mcp_config():
-    if os.getenv("MCP_OAUTH_ISSUER"):
-        return {
-            "mode": "oauth",
-            "issuer": os.environ["MCP_OAUTH_ISSUER"],
-            "resource": os.getenv("MCP_OAUTH_RESOURCE", ""),
-            "scope": os.getenv("MCP_OAUTH_SCOPE", "analytics:read"),
-        }
-    return {"mode": "token"}
-
-
 @app.get("/api/sites")
 async def sites(request: Request):
     records = await store.pool.fetch(
@@ -338,10 +341,7 @@ async def widget_icon(
         selected = "alert" if kind == "alert" else f"alert_{kind}"
         enabled = config.get("alert") and widget == selected
     elif widget == "banner_preferences":
-        enabled = all(
-            config.get(name)
-            for name in ("cookies", "banner", "banner_preferences_button")
-        )
+        enabled = config.get("banner")
     else:
         enabled = config.get(
             "global_widget_button" if widget == "global_widget" else widget
@@ -391,6 +391,7 @@ class Event(BaseModel):
         "disabled",
         "retained",
     ]
+    consented: bool = Field(default=False, strict=True)
     journey: str = Field(default="", pattern=r"^[0-9a-f]{32}$")
     seq: int = Field(default=0, ge=0, le=4294967295)
     destination: str = Field(default="", max_length=1024)
@@ -419,6 +420,10 @@ async def collect(key: str, request: Request):
     except (ValueError, RecursionError):
         raise HTTPException(400)
     config = request.state.site
+    if config.get("banner") and any(
+        event.kind != "feedback" and not event.consented for event in events
+    ):
+        raise HTTPException(403, "Analytics consent required.")
     if len(events) > 1:
         if any(event.kind in ("feedback", "pulse", "leave") for event in events):
             raise HTTPException(400)
@@ -466,7 +471,8 @@ async def collect(key: str, request: Request):
             ) or await throttle(("site-feedback", key), 60)
             if limited:
                 return limited
-            event.visitor = ""
+            event.visitor, event.ref, event.country = "", "Direct", "Unknown"
+            event.device = "Desktop"
         else:
             event.message, event.rating, event.rating_scale = "", 0, 5
         if event.kind in ("page", "section", "scroll"):
@@ -480,7 +486,7 @@ async def collect(key: str, request: Request):
             event.visitor = ""
         rows.append(
             dict(
-                event.model_dump(exclude={"tab", "destination"}),
+                event.model_dump(exclude={"tab", "destination", "consented"}),
                 site=key,
                 ts=int(time.time()),
             )
@@ -497,11 +503,7 @@ async def internal_reports(
     history: bool = False,
     days: int = Query(30, ge=1, le=90),
 ):
-    expected = "Bearer " + os.environ["MCP_BACKEND_SECRET"]
-    if not secrets.compare_digest(
-        request.headers.get("authorization", "").encode(), expected.encode()
-    ):
-        raise HTTPException(401)
+    mcp_config.check_gateway(request)
     if site is None:
         return {
             key: cfg["name"]

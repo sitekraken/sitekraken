@@ -1,5 +1,5 @@
 // Only called when the administrator enables the module. Storage is per tab.
-export function journeys(prefix, record) {
+export function journeys(prefix, record, canTrack) {
   const key = prefix + "_journey";
   let state = null,
     observer,
@@ -27,7 +27,7 @@ export function journeys(prefix, record) {
     }
   }
   state = load();
-  const permitted = () => !!state?.id;
+  const permitted = () => !!state?.id && canTrack();
   const name = (value) =>
     /^[A-Za-z0-9 _.-]{1,64}$/.test(value || "") ? value : "";
   function emit(kind, target = "", destination = "") {

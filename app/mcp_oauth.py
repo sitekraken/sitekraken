@@ -1,27 +1,58 @@
 """OAuth resource configuration and token introspection for MCP."""
 
+import asyncio
+import json
 import os
 import re
+import socket
 from dataclasses import dataclass, field
+from ipaddress import ip_address, ip_network
 from time import time
 from urllib.parse import quote_plus, urlsplit
 
 import httpx
 
+ipv6_public = ip_network("2000::/3")
+
 
 def https_url(value, name):
     if not value or not re.fullmatch(r"https://[A-Za-z0-9._~:%+/@\[\]-]+", value):
         raise ValueError(f"Set {name} to a valid HTTPS URL")
-    url = urlsplit(value)
+    try:
+        url = urlsplit(value)
+        port = url.port
+    except ValueError:
+        raise ValueError(f"Set {name} to a valid HTTPS URL") from None
     if (
         url.scheme != "https"
         or not url.hostname
         or url.username is not None
+        or port == 0
         or url.query
         or url.fragment
     ):
         raise ValueError(f"Set {name} to a valid HTTPS URL")
     return value
+
+
+async def public_endpoint(value):
+    url = httpx.URL(value)
+    async with asyncio.timeout(4):
+        addresses = await asyncio.get_running_loop().getaddrinfo(
+            url.host, url.port or 443, type=socket.SOCK_STREAM
+        )
+    for _, _, _, _, (address, *_) in addresses:
+        ip = ip_address(address)
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if (
+            not ip.is_global
+            or ip.is_multicast
+            or ip.is_reserved
+            or (ip.version == 6 and (ip not in ipv6_public or ip.sixtofour))
+        ):
+            raise ValueError("Use a publicly reachable HTTPS introspection endpoint.")
+    # Connect to the validated address, while verifying TLS for the provider.
+    return url.copy_with(host=addresses[0][4][0]), url
 
 
 @dataclass(frozen=True)
@@ -32,6 +63,7 @@ class OAuthSettings:
     client_id: str
     client_secret: str = field(repr=False)
     scope: str
+    public_only: bool = False
 
     @classmethod
     def from_environment(cls):
@@ -80,13 +112,28 @@ class OAuthSettings:
         return f'{value}, error="{error}"' if error else value
 
     async def introspect(self, token, client):
-        response = await client.post(
-            self.introspection_url,
+        endpoint = self.introspection_url
+        options = {}
+        if self.public_only:
+            endpoint, original = await public_endpoint(endpoint)
+            options = {
+                "headers": {"Host": original.netloc.decode()},
+                "extensions": {"sni_hostname": original.host},
+            }
+        async with client.stream(
+            "POST",
+            endpoint,
             auth=(quote_plus(self.client_id), quote_plus(self.client_secret)),
             data={"token": token, "token_type_hint": "access_token"},
-        )
-        response.raise_for_status()
-        grant = response.json()
+            **options,
+        ) as response:
+            response.raise_for_status()
+            body = bytearray()
+            async for chunk in response.aiter_bytes(chunk_size=8192):
+                body.extend(chunk)
+                if len(body) > 65536:
+                    raise ValueError("Introspection response is too large")
+            grant = json.loads(body)
         if not isinstance(grant, dict) or grant.get("active") is not True:
             return "invalid_token"
         audience = grant.get("aud")
@@ -107,4 +154,4 @@ class OAuthSettings:
 
 
 def introspection_client():
-    return httpx.AsyncClient(timeout=5, follow_redirects=False)
+    return httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False)

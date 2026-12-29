@@ -103,12 +103,12 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 
 ## Optional settings
 
-- **Privacy** lets you enable visitor recognition and journeys. The built-in banner controls only SiteKraken cookies. Page views can start before a choice. If you need consent before any tracking, have your consent manager load the script only after approval.
+- **Privacy** lets you enable visitor recognition and journeys. The built-in banner controls only SiteKraken cookies. Enable **Require consent before tracking** to hold analytics until approval, including cookie-free analytics. Visitors can still choose to send feedback. If you need consent before any tracking, have your consent manager load the script only after approval.
 - **Visitor tools** include feedback, accessibility, and cookie preferences. Group them under **Website tools** from Settings → General or keep their individual launchers.
 - **Alert banner** displays a full-width announcement with independently saved Info, Warning, and Alert styling.
 - **Journeys → Page flow** shows page transitions as a scrollable diagram when journeys are enabled.
 - **Settings → Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days. Change a member’s role before or after they join using the dropdown beside their email.
-- **MCP** lets a compatible AI assistant read aggregate reports. Use a shared token or configure OAuth at the server level. Authorized credentials can read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
+- **MCP** lets a compatible AI assistant read aggregate reports. Use a shared token or configure OAuth as the server owner under **Settings → MCP connection**. Authorized credentials can read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
 
 See [tracking and privacy](docs/tracking.md) for more on cookies, clicks and single-page apps.
 

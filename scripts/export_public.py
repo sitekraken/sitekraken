@@ -10,9 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 official_pages = os.getenv("GITHUB_REPOSITORY", "").lower() == "sitekraken/sitekraken"
 tracker = '<script defer src="https://sitekraken.onrender.com/tracker.js" data-site="9ced097dc575e22a3f1a"></script>'
 notice = """This website uses SiteKraken at sitekraken.onrender.com to measure visits.
-          Page views and live activity can be recorded before your choice.
-          Accepting cookies enables visitor cookies, bounce measurement, click tracking and
-          journeys. Decline stores your choice. The sample dashboard and
+          When the consent banner is enabled, analytics starts after you accept.
+          Accepting enables the site’s configured analytics features. Declining stores your choice and leaves tracking off. The sample dashboard and
           interactive previews use simulated data. Feedback submitted through
           the live feedback widget goes to the site operator."""
 

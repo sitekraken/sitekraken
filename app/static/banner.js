@@ -1,9 +1,12 @@
 export function bannerCopy(config = {}) {
   const defaults = {
-    banner_title: "Cookies and analytics",
-    banner_message:
-      "We collect basic website statistics without cookies. With your permission, we also use cookies to better understand returning visits and improve your experience.",
-    banner_allow: "Accept cookies",
+    banner_title: config.cookies
+      ? "Cookies and analytics"
+      : "Website analytics",
+    banner_message: config.cookies
+      ? "With your permission, we measure how this website is used and use a cookie to recognize returning visits."
+      : "With your permission, we measure how this website is used. We use tab storage for visit analytics.",
+    banner_allow: config.cookies ? "Accept cookies" : "Allow analytics",
     banner_decline: "Decline",
   };
   for (const key of Object.keys(defaults))

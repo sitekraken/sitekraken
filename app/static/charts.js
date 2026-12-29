@@ -342,10 +342,8 @@ export function peakViews(data) {
   return Math.max(0, ...data.series.map((day) => day.views));
 }
 export function chart(data, n, width) {
-  const showVisitors = Boolean(data.cookies);
   const points = dates(n).map(
-    (day) =>
-      data.series.find((x) => x.day === day) || { day, views: 0, visitors: 0 },
+    (day) => data.series.find((x) => x.day === day) || { day, views: 0 },
   );
   const w = Math.max(245, width - 52),
     h = 220;
@@ -369,12 +367,11 @@ export function chart(data, n, width) {
   const bounce = byDay.size
     ? `<path d="${trend}" fill="none" stroke="#8950d4" stroke-width="2.5"/>${rates.map((r, i) => (r?.visits && !rates[i - 1]?.visits && !rates[i + 1]?.visits ? `<circle cx="${x(i)}" cy="${h * (1 - r.bounces / r.visits)}" r="3" fill="#8950d4"/>` : "")).join("")}${[0, 50, 100].map((v) => `<text x="${w - 39}" y="${h * (1 - v / 100) + 4}">${v}%</text>`).join("")}`
     : "";
-  return `<div class="legend"><i></i>Page views${showVisitors ? '<i class="secondary"></i>Cookie visitors' : ""}${bounce ? '<i style="background:#8950d4"></i>Bounce rate' : ""}</div><small>Peak daily views · ${fmt(peakViews(data))}</small>
-  <svg class="chart" viewBox="0 -10 ${w} 264" role="img" aria-label="Daily page views${bounce ? " and bounce rate" : ""}${showVisitors ? " and cookie visitors" : ""}">
+  return `<div class="legend"><i></i>Page views${bounce ? '<i style="background:#8950d4"></i>Bounce rate' : ""}</div><small>Peak daily views · ${fmt(peakViews(data))}</small>
+  <svg class="chart" viewBox="0 -10 ${w} 264" role="img" aria-label="Daily page views${bounce ? " and bounce rate" : ""}">
   <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="var(--views)" stop-opacity=".2"/><stop offset="1" stop-color="var(--views)" stop-opacity="0"/></linearGradient></defs>
   ${[0, 1, 2, 3, 4].map((i) => `<path stroke="#e6e6e6" stroke-dasharray="4 4" d="M48 ${(h * i) / 4}H${w - 46}"/><text y="${(h * i) / 4 + 4}">${fmt((max * (4 - i)) / 4)}</text>`).join("")}
   <path fill="url(#shade)" d="${line("views")} V220 H48Z"/>
-  ${showVisitors ? `<path d="${line("visitors")}" fill="none" stroke="var(--visitors)" stroke-width="2" stroke-dasharray="5 4"/>` : ""}
   <path d="${line("views")}" fill="none" stroke="var(--views)" stroke-width="2.5" stroke-linejoin="round"/>
   ${bounce}
   ${Array.from({ length: labels }, (_, j) =>
@@ -385,7 +382,7 @@ export function chart(data, n, width) {
         `<text x="${x(i)}" text-anchor="middle" y="246">${date(points[i].day)}</text>`,
     )
     .join("")}
-  ${points.map((p, i) => `<rect x="${x(i) - (w - 94) / n / 2}" width="${(w - 94) / n}" height="220" fill="transparent"><title>${date(p.day)} · ${fmt(p.views)} views${showVisitors ? ` · ${fmt(p.visitors)} cookie visitors` : ""}${rates[i] ? " · " + bounceRate([rates[i]]) + " bounce rate" : ""}</title></rect>`).join("")}</svg>`;
+  ${points.map((p, i) => `<rect x="${x(i) - (w - 94) / n / 2}" width="${(w - 94) / n}" height="220" fill="transparent"><title>${date(p.day)} · ${fmt(p.views)} views${rates[i] ? " · " + bounceRate([rates[i]]) + " bounce rate" : ""}</title></rect>`).join("")}</svg>`;
 }
 export function render(data, n, overviewOnly = false) {
   const t = data.total[0],

@@ -425,3 +425,37 @@ header nav:has(.nav-repo) {
     height: 19px;
   }
 }
+
+header .site-nav {
+  width: min(1440px, 94%);
+  height: 76px;
+  gap: 32px;
+  color: #16171a;
+}
+.site-nav .lock {
+  letter-spacing: -0.01em;
+}
+header .site-nav .primary {
+  padding: 10px 19px;
+  border-radius: 40px;
+}
+.site-nav a:not(.primary, .lock, .nav-repo):hover {
+  text-decoration: underline;
+}
+@media (max-width: 840px) {
+  header .site-nav {
+    gap: 17px;
+  }
+  .site-nav .desktop {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  header .site-nav {
+    height: 65px;
+    gap: 7px;
+  }
+  header .site-nav .primary {
+    padding: 9px 12px;
+  }
+}

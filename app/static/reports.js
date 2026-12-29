@@ -1,7 +1,7 @@
 // Shared by the dashboard and the public report reference.
 export const reports = {
   "Consent choices":
-    "Counts Allow and Decline decisions recorded by the built-in banner. Allow rate divides approvals by all recorded decisions. Changes count again. No visitor IDs or page paths are stored with these events. Collection starts when this feature is installed.",
+    "Counts approvals recorded after consent. Earlier report periods may include historical declines. The report excludes external consent banners.",
   "Traffic history":
     "Page views grouped by UTC day for up to 24 months. Expand a month to inspect daily counts. Missing days have no recorded traffic or predate collection. Year earlier shows the corresponding calendar month, which can have more recorded days than a partial month.",
   "Live viewers":
@@ -19,7 +19,7 @@ export const reports = {
   Countries:
     "The headline estimates how many different countries appeared, excluding Unknown. The ranked list counts page views per country. Both use browser time zones, which may be ambiguous or inaccurate.",
   "Traffic over time":
-    "Blue shows daily page views. Purple shows bounce rate on the right axis. Gaps mean no eligible visits. Peak daily views is the busiest UTC day’s view count. When visitor recognition is enabled, orange shows distinct visitor cookies each day. A returning visitor can appear on multiple days, so adding daily visitors can exceed the period total. Today is incomplete.",
+    "Blue shows daily page views. Purple shows bounce rate on the right axis. Gaps mean no eligible visits. Peak daily views is the busiest UTC day’s view count. Today is incomplete.",
   "Top pages":
     "Up to 20 paths ranked by page views, including repeat visits. The longest bar represents the highest count.",
   Referrers:

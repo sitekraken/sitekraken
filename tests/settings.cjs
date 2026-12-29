@@ -109,6 +109,37 @@ const assert = require("node:assert/strict");
     assert.equal(await p.innerText("#team [data-invite] + .picker"), "Admin");
     await p.click("#team [data-revoke]");
     await p.getByText("Invitation revoked").waitFor();
+    await p
+      .getByRole("button", { name: "Configure OAuth", exact: true })
+      .click();
+    const oauth = p.locator("#mcp-oauth-form");
+    await oauth.locator('[name="issuer"]').fill("https://id.example.org");
+    await oauth
+      .locator('[name="resource"]')
+      .fill("https://sk.example.org/bridge/mcp");
+    await oauth
+      .locator('[name="introspection_url"]')
+      .fill("https://id.example.org/introspect");
+    await oauth.locator('[name="client_id"]').fill("test-client");
+    await oauth.locator('[name="client_secret"]').fill(randomUUID());
+    await oauth.getByRole("button", { name: "Save OAuth settings" }).click();
+    await p.getByText("MCP OAuth settings saved").waitFor();
+    await p.reload();
+    await p.getByRole("button", { name: "Edit OAuth settings" }).click();
+    assert.equal(
+      await oauth.locator('[name="issuer"]').inputValue(),
+      "https://id.example.org",
+    );
+    assert.equal(
+      await oauth.locator('[name="client_secret"]').inputValue(),
+      "",
+    );
+    await p.click("#close");
+    await p
+      .getByRole("button", { name: "Remove OAuth settings", exact: true })
+      .click();
+    await p.locator("#remove-oauth-form button").click();
+    await p.getByText("MCP OAuth settings removed").waitFor();
     assert.deepEqual(errors, []);
     console.log(
       "Verified desktop and mobile navigation, icon selection, drops, errors, persistence, reset and team invitations",
