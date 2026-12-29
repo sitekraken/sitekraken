@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr
 
-from . import auth, store
+from . import audit, auth, store
 
 router = APIRouter()
 
@@ -36,53 +36,61 @@ async def team(request: Request, key: str):
 
 @router.post("/api/team/{key}")
 async def invite(request: Request, key: str, data: Invite):
-    await auth.access(request, key, True)
     code = secrets.token_urlsafe(32)
     email = data.email.lower()
-    if await store.pool.fetchval(
-        "SELECT 1 FROM accounts JOIN members ON account=id WHERE email=$1 AND site=$2",
-        email,
-        key,
-    ):
-        raise HTTPException(409, "This email is already a member.")
-    await store.pool.execute(
-        """INSERT INTO invites(site,email,role,digest,expires,issuer)
-    VALUES($1,$2,$3,$4,now()+interval '7 days',$5)
-    ON CONFLICT(site,email) DO UPDATE SET role=excluded.role,digest=excluded.digest,expires=excluded.expires,issuer=excluded.issuer""",
-        key,
-        email,
-        data.role,
-        auth.digest(code),
-        request.state.uid,
-    )
+    actor = request.state.uid
+    async with store.pool.acquire() as db, db.transaction():
+        await db.execute("SELECT id FROM sites WHERE id=$1 FOR NO KEY UPDATE", key)
+        await auth.access(request, key, True, db)
+        if await db.fetchval(
+            "SELECT 1 FROM accounts JOIN members ON account=id WHERE email=$1 AND site=$2",
+            email, key,
+        ):
+            raise HTTPException(409, "This email is already a member.")
+        await db.execute(
+            """INSERT INTO invites(site,email,role,digest,expires,issuer)
+               VALUES($1,$2,$3,$4,now()+interval '7 days',$5)
+               ON CONFLICT(site,email) DO UPDATE SET role=excluded.role,digest=excluded.digest,
+                   expires=excluded.expires,issuer=excluded.issuer""",
+            key, email, data.role, auth.digest(code), actor,
+        )
+        await audit.record(
+            db, "team.invited", actor=actor, site=key, target=email, details={"role": data.role},
+        )
     return {"code": code}
 
 
 @router.put("/api/team/{key}/invite")
 async def change_invite_role(request: Request, key: str, data: Invite):
+    email = data.email.lower()
     async with store.pool.acquire() as db, db.transaction():
-        await db.execute("SELECT id FROM sites WHERE id=$1 FOR UPDATE", key)
+        await db.execute("SELECT id FROM sites WHERE id=$1 FOR NO KEY UPDATE", key)
         await auth.access(request, key, True, db)
-        updated = await db.fetchval(
-            """UPDATE invites SET role=$3 WHERE site=$1 AND email=$2 AND expires>now()
-               RETURNING 1""",
-            key,
-            data.email.lower(),
-            data.role,
+        previous = await db.fetchval(
+            "SELECT role FROM invites WHERE site=$1 AND email=$2 AND expires>now() FOR UPDATE",
+            key, email,
         )
-        if not updated:
+        if not previous:
             raise HTTPException(
                 409, "This invitation is no longer pending. Refresh the team list."
+            )
+        if previous != data.role:
+            await db.execute("UPDATE invites SET role=$3 WHERE site=$1 AND email=$2", key, email, data.role)
+            await audit.record(
+                db, "team.invite_role_changed", actor=request.state.uid, site=key, target=email,
+                details={"previous_role": previous, "role": data.role},
             )
     return {"ok": True}
 
 
 @router.delete("/api/team/{key}/invite")
 async def revoke(request: Request, key: str, email: EmailStr):
-    await auth.access(request, key, True)
-    await store.pool.execute(
-        "DELETE FROM invites WHERE email=$1 AND site=$2", email.lower(), key
-    )
+    email = email.lower()
+    async with store.pool.acquire() as db, db.transaction():
+        await db.execute("SELECT id FROM sites WHERE id=$1 FOR NO KEY UPDATE", key)
+        await auth.access(request, key, True, db)
+        if await db.fetchval("DELETE FROM invites WHERE email=$1 AND site=$2 RETURNING 1", email, key):
+            await audit.record(db, "team.invite_revoked", actor=request.state.uid, site=key, target=email)
     return {"ok": True}
 
 
@@ -99,29 +107,30 @@ async def modify(request: Request, key: str, account: int, data: Role | None = N
     if account == request.state.uid:
         raise HTTPException(400, "You cannot change your own access.")
     async with store.pool.acquire() as db, db.transaction():
-        await db.execute("SELECT id FROM sites WHERE id=$1 FOR UPDATE", key)
+        await db.execute("SELECT id FROM sites WHERE id=$1 FOR NO KEY UPDATE", key)
         await auth.access(request, key, True, db)
         if await db.fetchval("SELECT owner=$1 FROM server_settings", account):
             raise HTTPException(403, "The server owner's access cannot be changed.")
-        if request.method == "DELETE":
-            changed = await db.fetchval(
-                "DELETE FROM members WHERE site=$1 AND account=$2 RETURNING 1",
-                key,
-                account,
-            )
-        elif data:
-            changed = await db.fetchval(
-                "UPDATE members SET role=$3 WHERE site=$1 AND account=$2 RETURNING 1",
-                key,
-                account,
-                data.role,
-            )
-        else:
-            raise HTTPException(400)
-        if not changed:
+        member = await db.fetchrow(
+            "SELECT a.email,m.role FROM members m JOIN accounts a ON a.id=m.account WHERE m.site=$1 AND m.account=$2",
+            key, account,
+        )
+        if not member or (request.method != "DELETE" and not data):
             raise HTTPException(404, "This person is no longer a member.")
+        if request.method == "DELETE":
+            await db.execute("DELETE FROM members WHERE site=$1 AND account=$2", key, account)
+            await audit.record(
+                db, "team.member_removed", actor=request.state.uid, site=key, target=member["email"],
+                details={"role": member["role"]},
+            )
+        elif data.role != member["role"]:
+            await db.execute("UPDATE members SET role=$3 WHERE site=$1 AND account=$2", key, account, data.role)
+            await audit.record(
+                db, "team.role_changed", actor=request.state.uid, site=key, target=member["email"],
+                details={"previous_role": member["role"], "role": data.role},
+            )
         if request.method == "DELETE" or data.role == "viewer":
             await db.execute(
-                "DELETE FROM invites WHERE site=$1 AND issuer=$2", key, account
+                "DELETE FROM invites WHERE site=$1 AND issuer=$2", key, account,
             )
     return {"ok": True}

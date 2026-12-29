@@ -44,6 +44,16 @@ async def migrate():
         CREATE TABLE IF NOT EXISTS server_settings(
             singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
             owner bigint REFERENCES accounts(id));
+        CREATE TABLE IF NOT EXISTS audit_events (
+            id bigserial PRIMARY KEY,
+            created timestamptz NOT NULL DEFAULT now(),
+            action text NOT NULL,
+            actor bigint REFERENCES accounts(id) ON DELETE SET NULL,
+            site text REFERENCES sites(id),
+            target text,
+            details jsonb NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS audit_events_by_site ON audit_events(site, id DESC);
         ALTER TABLE server_settings DROP COLUMN IF EXISTS public_registration;
         CREATE TABLE IF NOT EXISTS mcp_clients (
             id text PRIMARY KEY, config jsonb NOT NULL,

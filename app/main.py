@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from redis.exceptions import RedisError
 
-from . import auth, clicks, mcp_endpoint, mcp_oauth, metrics, retention, store, stream, team, widget_events
+from . import audit, auth, clicks, mcp_endpoint, mcp_oauth, metrics, retention, store, stream, team, widget_events
 from .images import square_png
 from .limits import source, throttle
 
@@ -292,6 +292,8 @@ async def sites(request: Request):
 
 @app.put("/api/sites/{key}")
 async def configure(request: Request, key: str, config: Site):
+    actor = request.state.uid
+    value = config.model_dump_json()
     if key == "new":
         await auth.require_owner(request)
         key = secrets.token_hex(10)
@@ -299,15 +301,50 @@ async def configure(request: Request, key: str, config: Site):
             await db.execute(
                 "INSERT INTO sites(id,config) VALUES($1,$2)",
                 key,
-                config.model_dump_json(),
+                value,
             )
             await db.execute(
-                "INSERT INTO members VALUES($1,$2,'admin')", key, request.state.uid
+                "INSERT INTO members VALUES($1,$2,'admin')", key, actor
             )
+            await audit.record(db, "site.created", actor=actor, site=key)
     else:
-        await auth.access(request, key, True)
-        await store.save(key, config.model_dump())
+        async with store.pool.acquire() as db, db.transaction():
+            previous = await db.fetchval("SELECT config FROM sites WHERE id=$1 FOR NO KEY UPDATE", key)
+            await auth.access(request, key, True, db)
+            saved = json.loads(previous)
+            updated = config.model_dump()
+            changed = sorted(
+                field for field in saved.keys() | updated.keys()
+                if saved.get(field) != updated.get(field)
+            )
+            await db.execute("UPDATE sites SET config=$2 WHERE id=$1", key, value)
+            if changed:
+                await audit.record(db, "site.updated", actor=actor, site=key, details={"fields": changed})
+        await store.state.set("config:" + key, value, ex=60)
     return {"id": key}
+
+
+@app.get("/api/audit")
+async def audit_log(
+    request: Request,
+    site: str | None = None,
+    before: int | None = Query(None, ge=1, le=9223372036854775807),
+):
+    if site is None:
+        await auth.require_owner(request)
+        scope = "e.site IS NULL AND $1::text IS NULL"
+    else:
+        await auth.access(request, site, admin=True)
+        scope = "e.site=$1"
+    rows = await store.pool.fetch(
+        f"""SELECT e.id, e.created, e.action, a.email AS actor, e.target, e.details
+            FROM audit_events e LEFT JOIN accounts a ON a.id=e.actor
+            WHERE {scope} AND ($2::bigint IS NULL OR e.id<$2)
+            ORDER BY e.id DESC LIMIT 51""",
+        site, before,
+    )
+    events = [{**row, "details": json.loads(row["details"])} for row in rows[:50]]
+    return {"events": events, "next": events[-1]["id"] if len(rows) > 50 else None}
 
 
 async def valid_site(request: Request, key: str, days: int = Query(30, ge=1, le=90)):
@@ -528,27 +565,40 @@ async def internal_reports(
     site: str | None = None,
     history: bool = False,
     days: int = Query(30, ge=1, le=90),
+    report_type: Literal["clicks", "consent", "accessibility", "feedback", "journeys", "live"] | None = None,
+    kind: mcp_endpoint.ClickKind | None = None,
+    path: str = Query("", max_length=200),
+    label: str = Query("", max_length=64),
+    destination: str = Query("", max_length=1024),
+    group_by: mcp_endpoint.ClickGroup = "control",
+    limit: int = Query(50, ge=1, le=100),
 ):
-    mcp_endpoint.check_gateway(request)
-    if token := request.headers.get("x-mcp-token"):
-        grant = await mcp_oauth.provider.load_access_token(token)
-        if not grant:
-            raise HTTPException(401)
-        allowed = grant.claims["sites"]
-        if site is None:
-            return allowed
-        if site not in allowed:
-            raise HTTPException(403)
+    grant = await mcp_oauth.require_gateway_grant(request)
+    allowed = grant.claims["sites"]
     if site is None:
-        return {
-            key: cfg["name"]
-            for key, cfg in (await store.sites()).items()
-            if cfg.get("mcp")
-        }
-    if not (await store.site(site)).get("mcp"):
+        return allowed
+    if site not in allowed:
+        raise HTTPException(403)
+    config = await store.site(site)
+    if not config.get("mcp"):
         raise HTTPException(403)
     if history:
         return await store.history(site)
+    if report_type == "clicks":
+        clicks = await store.click_report(site, days, kind or "", path, label, destination, group_by, limit)
+        return {"tracking_enabled": config.get("clicks", True), **clicks}
+    if report_type == "consent":
+        return {"banner_enabled": config.get("banner", False), **await store.consent_report(site, days)}
+    if report_type == "accessibility":
+        return {"widget_enabled": config.get("accessibility", False), **await store.accessibility_report(site, days)}
+    if report_type == "feedback":
+        return {"widget_enabled": config.get("feedback", False), **await store.feedback_report(site, days)}
+    if report_type == "journeys":
+        if not config.get("journeys"):
+            return {"tracking_enabled": False}
+        return {"tracking_enabled": True, **await store.journeys_report(site, days, limit)}
+    if report_type == "live":
+        return {"active_tabs": await live_count(site), "window_seconds": 90}
     return await store.report(site, days)
 
 

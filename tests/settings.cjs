@@ -49,6 +49,7 @@ const assert = require("node:assert/strict");
         "MCP",
         "Team",
         "Privacy",
+        "Audit log",
         "Widgets",
         "Cookie banner",
         "Accessibility",

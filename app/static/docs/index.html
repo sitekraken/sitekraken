@@ -69,8 +69,8 @@
       <div>
         <h1 id="start">Quick start</h1>
         <p>
-          SiteKraken is an open-source website experience platform. Run it on
-          your server to understand traffic, collect visitor feedback, and offer
+          SiteKraken provides self-hosted web analytics and visitor tools to
+          help you understand traffic, collect visitor feedback, and offer
           accessibility controls. Explore the
           <a href="/demo/">sample dashboard</a> without an account.
         </p>
@@ -251,9 +251,16 @@ docker compose ps</pre>
         <p>
           Enable MCP only for sites you want to share with authorized MCP
           clients. Configure Streamable HTTP at
-          <code>/bridge/mcp</code> on your server. In shared token mode, send
-          <code>Authorization: Bearer &lt;MCP_TOKEN&gt;</code>. The tools expose
-          aggregate reports and site names.
+          <code>/bridge/mcp</code> on your server and authenticate with
+          SiteKraken OAuth. The tools expose aggregate reports and site names.
+        </p>
+        <h3 id="audit-log">Audit log</h3>
+        <p>
+          Open <b>Admin → Audit log</b> to see website settings edits, team
+          changes, and MCP approvals and revocations. Website admins can see
+          their own site's log. The server owner can also view account
+          activity, including successful sign-ins and failed attempts for
+          existing accounts. Events are recorded after the upgrade.
         </p>
         <h2 id="ai-setup">Connect an AI assistant</h2>
         <p>
@@ -283,42 +290,26 @@ codex mcp login sitekraken</pre>
           For a hosted instance, set <code>MCP_PUBLIC_ORIGIN</code> to its public
           HTTPS origin, such as <code>https://app.example.com</code>. Render uses
           its service URL by default. Set the origin explicitly when using a
-          custom domain. OAuth clients register automatically with loopback
-          callbacks.
+          custom domain. Codex’s direct MCP connection uses a local callback.
           Site admins can revoke a client’s access to their site under
           <b>Admin → MCP</b>.
           Access tokens expire after 15 minutes. Connections require fresh approval
           after 30 days.
         </p>
         <p>
-          Upgrades from external-provider OAuth require clients to sign in again
-          using SiteKraken OAuth. Remove any old provider settings from the
-          deployment. When switching a Codex configuration from a shared token
-          to OAuth, remove its <code>bearer_token_env_var</code> entry first.
+          Clients upgrading from an external OAuth provider or the retired
+          shared token should sign in again with SiteKraken OAuth. In Codex,
+          delete any <code>bearer_token_env_var</code> entry for this server
+          before signing in.
         </p>
-        <h3>Connect with a shared token</h3>
-        <ol>
-          <li>
-            Store <code>MCP_TOKEN</code> in your client’s secret store or a
-            protected environment variable called
-            <code>SITEKRAKEN_MCP_TOKEN</code>.
-          </li>
-          <li>
-            Add a server named <code>sitekraken</code>. Use
-            <code>http://127.0.0.1:8140/bridge/mcp</code> on the Docker host.
-            Remote clients need an HTTPS endpoint they can reach.
-          </li>
-          <li>Configure bearer authentication using the stored secret.</li>
-        </ol>
-        <h3>Shared token example for Codex</h3>
+        <h3>Connect from Plugins</h3>
         <p>
-          Set the environment variable before launching the client and add this
-          entry to your user configuration in <code>~/.codex/config.toml</code>.
+          In Plugins, choose <b>Add custom MCP server</b>. Select <b>Server URL</b>,
+          enter the public HTTPS MCP URL from Admin, and select <b>OAuth</b>.
+          Select dynamic client registration if the form offers a registration
+          method. Create the plugin, then sign in to SiteKraken, select the
+          websites you want to share, and click <b>Connect</b>.
         </p>
-        <pre>
-[mcp_servers.sitekraken]
-url = "http://127.0.0.1:8140/bridge/mcp"
-bearer_token_env_var = "SITEKRAKEN_MCP_TOKEN"</pre>
         <p>
           Reconnect and check the tool list. For other clients, see the
           <a href="https://developers.openai.com/codex/mcp/">Codex MCP guide</a>
@@ -333,13 +324,20 @@ bearer_token_env_var = "SITEKRAKEN_MCP_TOKEN"</pre>
           Include totals and flag gaps.” Replace Acme Corp with your site name.
         </p>
         <p>
-          <code>websites</code> lists enabled sites.
-          <code>analytics</code> reads aggregate reports for 1–90 days,
-          including paths and referrer hostnames.
-          <code>traffic_history</code> reads up to 24 months of daily totals.
-          Verify generated answers against the dashboard. These tools cannot
-          edit your installation.
+          <code>websites</code> lists the sites available to the connection. The
+          detailed reports use 1–90 UTC days, including today, within the site's
+          data retention period. All tools are read-only.
         </p>
+        <ul>
+          <li><code>analytics</code> covers traffic, bounce, pages, devices, countries and referrers.</li>
+          <li><code>click_events</code> counts button and link clicks. Filter by exact source path, control label or destination. Group by control, label, path, destination or UTC day.</li>
+          <li><code>consent_stats</code> reports built-in banner approvals and historical declines. Current declines are untracked, so these counts cannot measure an acceptance rate.</li>
+          <li><code>accessibility_stats</code> counts widget interactions and changes to accessibility options.</li>
+          <li><code>feedback_stats</code> covers submission counts, ratings by scale and widget interactions.</li>
+          <li><code>journey_stats</code> reports aggregate journey actions and page transitions from the latest 5,000 page steps.</li>
+          <li><code>live_visitors</code> counts browser tabs active in the last 90 seconds.</li>
+          <li><code>traffic_history</code> reads up to 24 months of daily page-view totals.</li>
+        </ul>
         <h3 id="customize">Customize the code</h3>
         <p>
           Work on a separate branch with your coding assistant. Point it at
@@ -523,7 +521,7 @@ docker compose up -d --build</pre>
             /.well-known/oauth-authorization-server,
             /.well-known/oauth-protected-resource/bridge/mcp, /authorize,
             /register, /token, /revoke, and /mcp-consent to the API at their
-            original paths. MCP_TOKEN is optional for shared-token clients.
+            original paths.
           </li>
         </ol>
         <h3>Public tracking paths</h3>

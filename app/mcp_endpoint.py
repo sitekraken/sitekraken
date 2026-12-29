@@ -2,6 +2,7 @@
 
 import os
 import secrets
+from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
@@ -20,6 +21,8 @@ origin = str(AnyHttpUrl(origin)).rstrip("/")
 resource = origin + "/bridge/mcp"
 metadata_path = "/.well-known/oauth-protected-resource/bridge/mcp"
 scope = "analytics:read"
+ClickKind = Literal["button", "link"]
+ClickGroup = Literal["control", "label", "path", "destination", "day"]
 
 
 def check_gateway(request):

@@ -1823,9 +1823,43 @@ summary .month-row {
   margin-top: 16px;
   font-weight: 500;
 }
+.mcp-server-url {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.mcp-server-url code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mcp-copy-url {
+  width: 30px;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+}
 .mcp-connections {
   list-style: none;
   padding: 0;
+}
+
+.audit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.audit-controls [aria-pressed="true"] {
+  background: var(--hover, #eee);
+}
+.audit-table {
+  max-height: 26rem;
+  overflow: auto;
+}
+.audit-table time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 #reload {

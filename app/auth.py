@@ -9,7 +9,7 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from . import store
+from . import audit, store
 from .images import square_png
 from .limits import throttle
 
@@ -58,12 +58,16 @@ async def accept_invite(db, uid, code):
         raise HTTPException(
             400, "Check the invitation link, expiry and signed-in email."
         )
-    await db.execute(
-        "INSERT INTO members VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+    joined = await db.fetchval(
+        "INSERT INTO members VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1",
         invite["site"],
         uid,
         invite["role"],
     )
+    if joined:
+        await audit.record(
+            db, "team.joined", actor=uid, site=invite["site"], details={"role": invite["role"]},
+        )
     return invite["site"]
 
 
@@ -117,14 +121,22 @@ async def update_account(request: Request, data: Profile):
     uid = request.state.uid
     if limited := await throttle(("profile", str(uid)), 30):
         return limited
-    await store.pool.execute(
-        """UPDATE accounts SET display_name=coalesce($2,display_name),
-                  avatar=coalesce($3,avatar), theme=coalesce($4,theme) WHERE id=$1""",
-        uid,
-        data.display_name,
-        data.avatar,
-        data.theme,
-    )
+    async with store.pool.acquire() as db, db.transaction():
+        changed = await db.fetchval(
+            """UPDATE accounts SET display_name=coalesce($2,display_name),
+                      avatar=coalesce($3,avatar), theme=coalesce($4,theme)
+               WHERE id=$1 AND (
+                   ($2::text IS NOT NULL AND display_name IS DISTINCT FROM $2)
+                   OR ($3::text IS NOT NULL AND avatar IS DISTINCT FROM $3)
+                   OR ($4::text IS NOT NULL AND theme IS DISTINCT FROM $4)
+               ) RETURNING 1""",
+            uid,
+            data.display_name,
+            data.avatar,
+            data.theme,
+        )
+        if changed:
+            await audit.record(db, "account.updated", actor=uid)
     return await account(request)
 
 
@@ -178,6 +190,7 @@ async def register(data: Registration):
         site = (
             await accept_invite(db, uid, data.invitation) if data.invitation else None
         )
+        await audit.record(db, "account.registered", actor=uid)
     return {**await session(uid), "site": site}
 
 
@@ -187,8 +200,9 @@ class Code(BaseModel):
 
 @router.post("/api/session")
 async def login(data: Credentials):
+    email = data.email.lower()
     row = await store.pool.fetchrow(
-        "SELECT id,password_hash FROM accounts WHERE email=$1", data.email.lower()
+        "SELECT id,password_hash FROM accounts WHERE email=$1", email
     )
     try:
         async with slots:
@@ -196,15 +210,19 @@ async def login(data: Credentials):
                 hasher.verify, row["password_hash"] if row else dummy, data.password
             )
     except VerifyMismatchError:
+        if row:
+            await audit.record(store.pool, "account.sign_in_failed", target=email)
         raise HTTPException(401, "Invalid email or password")
     if not row:
         raise HTTPException(401)
+    await audit.record(store.pool, "account.signed_in", actor=row["id"])
     return await session(row["id"])
 
 
 @router.delete("/api/session", status_code=204)
 async def logout(request: Request):
-    await store.state.delete("session:" + digest(request.headers["authorization"][7:]))
+    if await store.state.delete("session:" + digest(request.headers["authorization"][7:])):
+        await audit.record(store.pool, "account.signed_out", actor=request.state.uid)
     return Response(status_code=204)
 
 

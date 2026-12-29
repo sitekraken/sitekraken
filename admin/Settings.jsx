@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AuditLog } from "./AuditLog.jsx";
 import { followLink } from "./routes.js";
 import { settingsNav } from "./settingsNav.js";
 import { team } from "../app/static/team.js";
@@ -36,6 +37,7 @@ const sections = {
   connection: "MCP",
   team: "Team",
   privacy: "Privacy",
+  audit: "Audit log",
 };
 const widgetSections = {
   banner: "Cookie banner",
@@ -58,6 +60,7 @@ const snapshot = (form) => JSON.stringify(Array.from(formValues(form)));
 function McpConnection({ site }) {
   const [connection, setConnection] = useState(null);
   const [failed, setFailed] = useState(false);
+  const serverUrl = useRef(null);
   useEffect(() => {
     let active = true;
     if (site !== "new") {
@@ -68,6 +71,21 @@ function McpConnection({ site }) {
     }
     return () => { active = false; };
   }, [site]);
+
+  const copyServerUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(connection.url);
+      toast("MCP server URL copied");
+    } catch {
+      if (!serverUrl.current) return;
+      const range = document.createRange();
+      range.selectNodeContents(serverUrl.current);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      toast("Copy the selected URL manually");
+    }
+  };
 
   const disconnect = (id) => {
     modal(
@@ -91,7 +109,22 @@ function McpConnection({ site }) {
       {failed && <p role="alert">Could not load MCP connections.</p>}
       {connection && (
         <>
-          <p>Server URL · <code>{connection.url}</code></p>
+          <p className="mcp-server-url">
+            <span>Server URL</span>
+            <code ref={serverUrl}>{connection.url}</code>
+            <button
+              type="button"
+              className="mcp-copy-url"
+              aria-label="Copy MCP server URL"
+              title="Copy MCP server URL"
+              onClick={copyServerUrl}
+            >
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="8" y="8" width="12" height="12" rx="2" />
+                <path d="M16 4H6a2 2 0 0 0-2 2v10" />
+              </svg>
+            </button>
+          </p>
           {connection.connections.length ? (
             <ul className="mcp-connections">
               {connection.connections.map(({ id, client, email }) => (
@@ -109,7 +142,7 @@ function McpConnection({ site }) {
   );
 }
 
-export function Settings({ id, config: initial = defaults, overviewHref, onCreate, onSave }) {
+export function Settings({ id, config: initial = defaults, owner, overviewHref, onCreate, onSave }) {
   const config = useRef(initial).current;
   const [bannerEnabled, setBannerEnabled] = useState(Boolean(config.banner));
   const [dirty, setDirty] = useState(false);
@@ -369,6 +402,7 @@ export function Settings({ id, config: initial = defaults, overviewHref, onCreat
                 approval.
               </p>
             </article>
+            {!create && <AuditLog site={id} owner={owner} />}
             <article id="banner">
               <div className="settings-heading">
                 <h2>Cookie banner</h2>

@@ -1,11 +1,16 @@
 """SiteKraken OAuth grants backed by existing accounts and site membership."""
 
+import base64
 import json
+import os
 import re
 import secrets
 from time import time
 from typing import Annotated
 
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from mcp.server.auth.handlers.token import TokenHandler
@@ -30,7 +35,7 @@ from mcp.shared.auth import InvalidRedirectUriError, OAuthClientInformationFull,
 from pydantic import AnyHttpUrl, BaseModel, Field
 from starlette.responses import JSONResponse
 
-from . import auth, mcp_endpoint as endpoint, store
+from . import audit, auth, mcp_endpoint as endpoint, store
 from .limits import source, throttle
 
 router = APIRouter()
@@ -56,14 +61,46 @@ def redis_key(kind, value):
     return f"mcp:{kind}:" + auth.digest(value)
 
 
-class LoopbackClient(OAuthClientInformationFull):
+client_auth_methods = ("none", "client_secret_post")
+loopback_hosts = {"127.0.0.1", "localhost", "[::1]"}
+
+
+def is_loopback(uri):
+    return uri.scheme == "http" and uri.host in loopback_hosts
+
+
+def allowed_callback(uri):
+    if uri.username or uri.password or uri.fragment is not None or len(str(uri)) > 512:
+        return False
+    if is_loopback(uri):
+        return True
+    return (
+        uri.scheme == "https"
+        and uri.host == "chatgpt.com"
+        and uri.port == 443
+        and uri.query is None
+        and (
+            uri.path == "/connector_platform_oauth_redirect"
+            or re.fullmatch(r"/connector/oauth/[A-Za-z0-9_-]+", uri.path or "")
+        )
+    )
+
+
+def client_secret_cipher():
+    key = HKDF(
+        algorithm=hashes.SHA256(), length=32, salt=None, info=b"sitekraken-mcp-client-secret",
+    ).derive(os.environ["MCP_BACKEND_SECRET"].encode())
+    return Fernet(base64.urlsafe_b64encode(key))
+
+
+class OAuthClient(OAuthClientInformationFull):
     def validate_redirect_uri(self, redirect_uri):
         try:
             return super().validate_redirect_uri(redirect_uri)
         except InvalidRedirectUriError:
             # Native clients can bind to a new loopback port for each authorization.
             # The SDK still verifies the exact redirect URI in the code exchange.
-            if redirect_uri and not redirect_uri.username and not redirect_uri.password:
+            if redirect_uri and is_loopback(redirect_uri) and allowed_callback(redirect_uri):
                 for registered in self.redirect_uris or []:
                     if (
                         redirect_uri.scheme == registered.scheme
@@ -84,23 +121,21 @@ class Code(AuthorizationCode):
 class Provider:
     async def register_client(self, client):
         redirects = client.redirect_uris or []
-        if not 1 <= len(redirects) <= 5 or any(
-            uri.scheme != "http" or uri.host not in {"127.0.0.1", "localhost", "[::1]"}
-            or uri.username or uri.password or uri.fragment or len(str(uri)) > 512
-            for uri in redirects
-        ):
-            raise RegistrationError("invalid_redirect_uri", "Register an HTTP loopback callback.")
-        if client.token_endpoint_auth_method != "none":
-            raise RegistrationError("invalid_client_metadata", "Register a public client with PKCE.")
+        if not 1 <= len(redirects) <= 5 or not all(allowed_callback(uri) for uri in redirects):
+            raise RegistrationError("invalid_redirect_uri", "Register a loopback or ChatGPT OAuth callback.")
+        if client.token_endpoint_auth_method not in client_auth_methods:
+            raise RegistrationError("invalid_client_metadata", "Use a supported OAuth client authentication method.")
         client.client_name = (client.client_name or "MCP client")[:80]
-        saved = client.model_dump_json(include={
+        saved = client.model_dump(mode="json", include={
             "client_id", "client_name", "redirect_uris", "token_endpoint_auth_method",
-            "grant_types", "response_types", "scope",
+            "grant_types", "response_types", "scope", "client_secret_expires_at",
         })
+        if client.client_secret:
+            saved["encrypted_secret"] = client_secret_cipher().encrypt(client.client_secret.encode()).decode()
         async with store.pool.acquire() as db, db.transaction():
             await db.execute("DELETE FROM mcp_clients WHERE expires<=now()")
             await db.execute(
-                "INSERT INTO mcp_clients(id, config) VALUES($1,$2)", client.client_id, saved
+                "INSERT INTO mcp_clients(id, config) VALUES($1,$2)", client.client_id, json.dumps(saved)
             )
 
     async def get_client(self, client_id):
@@ -109,7 +144,15 @@ class Provider:
         raw = await store.pool.fetchval(
             "SELECT config FROM mcp_clients WHERE id=$1 AND expires>now()", client_id
         )
-        return LoopbackClient.model_validate_json(raw) if raw else None
+        if not raw:
+            return None
+        client = json.loads(raw)
+        if encrypted := client.pop("encrypted_secret", None):
+            try:
+                client["client_secret"] = client_secret_cipher().decrypt(encrypted.encode()).decode()
+            except InvalidToken:
+                return None
+        return OAuthClient.model_validate(client)
 
     async def authorize(self, client, params):
         if params.resource not in (None, endpoint.resource):
@@ -173,19 +216,22 @@ class Provider:
                     grant, *digests,
                 )
                 await db.execute("DELETE FROM mcp_used_refresh WHERE grant_id=$1", grant)
-                return tokens
-
-            result = await db.fetchval(
-                """INSERT INTO mcp_grants(client,account,audience,access_digest,refresh_digest)
-                   VALUES($1,$2,$3,$4,$5)
-                   RETURNING id""",
-                client.client_id, code.account, endpoint.resource, *digests,
-            )
-            await db.execute(
-                """INSERT INTO mcp_grant_sites(grant_id, site, account)
-                   SELECT $1, site, $2 FROM unnest($3::text[]) AS selected(site)""",
-                result, code.account, code.sites,
-            )
+            else:
+                grant = await db.fetchval(
+                    """INSERT INTO mcp_grants(client,account,audience,access_digest,refresh_digest)
+                       VALUES($1,$2,$3,$4,$5)
+                       RETURNING id""",
+                    client.client_id, code.account, endpoint.resource, *digests,
+                )
+                await db.execute(
+                    """INSERT INTO mcp_grant_sites(grant_id, site, account)
+                       SELECT $1, site, $2 FROM unnest($3::text[]) AS selected(site)""",
+                    grant, code.account, code.sites,
+                )
+            for site in code.sites:
+                await audit.record(
+                    db, "mcp.approved", actor=code.account, site=site, details={"connection": grant},
+                )
         return tokens
 
     async def load_refresh_token(self, client, refresh_token):
@@ -258,10 +304,15 @@ class Provider:
             " OR id=(SELECT grant_id FROM mcp_used_refresh WHERE digest=$1)"
             if isinstance(token, RefreshToken) else ""
         )
-        await store.pool.execute(
-            f"DELETE FROM mcp_grants WHERE client=$2 AND ({field}=$1{used_refresh})",
-            auth.digest(token.token), token.client_id,
-        )
+        async with store.pool.acquire() as db, db.transaction():
+            grant = await db.fetchval(
+                f"SELECT id FROM mcp_grants WHERE client=$2 AND ({field}=$1{used_refresh}) FOR UPDATE",
+                auth.digest(token.token), token.client_id,
+            )
+            if grant is not None:
+                for row in await db.fetch("SELECT site FROM mcp_grant_sites WHERE grant_id=$1", grant):
+                    await audit.record(db, "mcp.revoked_by_client", site=row["site"], details={"connection": grant})
+                await db.execute("DELETE FROM mcp_grants WHERE id=$1", grant)
 
 
 provider = Provider()
@@ -286,8 +337,8 @@ router.routes.extend(create_protected_resource_routes(
 @router.get("/.well-known/oauth-authorization-server")
 async def metadata():
     info = build_metadata(issuer, None, registration, revocation).model_dump(mode="json", exclude_none=True)
-    info["token_endpoint_auth_methods_supported"] = ["none"]
-    info["revocation_endpoint_auth_methods_supported"] = ["none"]
+    info["token_endpoint_auth_methods_supported"] = client_auth_methods
+    info["revocation_endpoint_auth_methods_supported"] = client_auth_methods
     return JSONResponse(info)
 
 
@@ -405,8 +456,13 @@ async def disconnect(request: Request, site: str, connection: int):
                  AND g.audience=$5 FOR UPDATE OF g""",
             site, connection, request.state.uid, role == "admin", endpoint.resource,
         )
-        if grant is not None:
-            await db.execute("DELETE FROM mcp_grant_sites WHERE grant_id=$1 AND site=$2", grant, site)
+        removed = grant is not None and await db.fetchval(
+            "DELETE FROM mcp_grant_sites WHERE grant_id=$1 AND site=$2 RETURNING 1", grant, site,
+        )
+        if removed:
+            await audit.record(
+                db, "mcp.revoked", actor=request.state.uid, site=site, details={"connection": grant},
+            )
             await db.execute(
                 """DELETE FROM mcp_grants WHERE id=$1
                    AND NOT EXISTS(SELECT FROM mcp_grant_sites WHERE grant_id=$1)""",
@@ -415,9 +471,15 @@ async def disconnect(request: Request, site: str, connection: int):
     return Response(status_code=204)
 
 
+async def require_gateway_grant(request: Request):
+    endpoint.check_gateway(request)
+    grant = await provider.load_access_token(request.headers.get("x-mcp-token", ""))
+    if not grant:
+        raise HTTPException(401)
+    return grant
+
+
 @router.get("/internal/mcp-access")
 async def gateway_access(request: Request):
-    endpoint.check_gateway(request)
-    if not await provider.load_access_token(request.headers.get("x-mcp-token", "")):
-        raise HTTPException(401)
+    await require_gateway_grant(request)
     return Response(status_code=204)

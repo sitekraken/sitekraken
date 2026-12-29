@@ -207,7 +207,8 @@ export function AccountMenu({ account, update, signOut }) {
           }}
         >
           <MenuIcon>
-            <path d="m15 5 4 4M4 20l1-5L16 4a2.8 2.8 0 0 1 4 4L9 19l-5 1Z" />
+            <circle cx="12" cy="8" r="3.5" />
+            <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
           </MenuIcon>
           Edit profile
         </button>

@@ -99,6 +99,65 @@ class ServiceTests(unittest.TestCase):
                 json={"display_name": before["display_name"], "theme": before["theme"]},
             ).raise_for_status()
 
+    def test_audit_log(self):
+        email = "audit-" + secrets.token_hex(5) + "@example.org"
+        password = secrets.token_urlsafe()
+        configuration = {**self.config, "name": "Audit fixture"}
+        site = self.http.put("/api/sites/new", headers=self.admin, json=configuration).raise_for_status().json()["id"]
+        team = "/api/team/" + site
+        code = self.http.post(team, headers=self.admin, json={
+            "email": email, "role": "viewer",
+        }).raise_for_status().json()["code"]
+        member_token = self.http.post("/api/register", json={
+            "email": email, "password": password, "invitation": code,
+        }).raise_for_status().json()["token"]
+        viewer = {"Authorization": "Bearer " + member_token}
+        route = "/api/audit"
+        query = {"site": site}
+        self.assertEqual(self.http.get(route, params=query).status_code, 401)
+        self.assertEqual(self.http.get(route, params=query, headers=viewer).status_code, 403)
+        self.assertEqual(self.http.get(route, headers=viewer).status_code, 403)
+        member_id = next(
+            m["id"] for m in self.http.get(team, headers=self.admin).json()["members"] if m["email"] == email
+        )
+        self.http.put(team + "/" + str(member_id), headers=self.admin, json={"role": "admin"}).raise_for_status()
+        self.assertEqual(self.http.get(route, params=query, headers=viewer).status_code, 200)
+        self.assertEqual(self.http.get(route, params={"site": self.key}, headers=viewer).status_code, 403)
+        self.assertEqual(self.http.get(route, headers=viewer).status_code, 403)
+
+        name = "Updated audit fixture"
+        update = {**configuration, "name": name}
+        for _ in range(2):
+            self.http.put("/api/sites/" + site, headers=self.admin, json=update).raise_for_status()
+        entries = self.http.get(route, params=query, headers=self.admin).raise_for_status().json()["events"]
+        self.assertEqual([event["action"] for event in entries], [
+            "site.updated", "team.role_changed", "team.joined", "team.invited", "site.created",
+        ])
+        self.assertEqual(entries[0]["details"], {"fields": ["name"]})
+        self.assertEqual(entries[1]["details"], {"previous_role": "viewer", "role": "admin"})
+        self.assertEqual(entries[1]["target"], email)
+        self.assertNotIn(name, str(entries))
+        self.assertNotIn(code, str(entries))
+        older = self.http.get(route, params={**query, "before": entries[0]["id"]}, headers=self.admin).json()
+        self.assertEqual(older["events"], entries[1:])
+
+        self.assertEqual(self.http.post("/api/session", json={
+            "email": email, "password": secrets.token_urlsafe(),
+        }).status_code, 401)
+        signed_in = self.http.post("/api/session", json={
+            "email": email, "password": password,
+        }).raise_for_status().json()["token"]
+        self.http.delete("/api/session", headers={"Authorization": "Bearer " + signed_in}).raise_for_status()
+        account = self.http.get(route, headers=self.admin).raise_for_status().json()["events"]
+        self.assertEqual([event["action"] for event in account[:3]], [
+            "account.signed_out", "account.signed_in", "account.sign_in_failed",
+        ])
+        self.assertEqual(account[1]["actor"], email)
+        self.assertIsNone(account[2]["actor"])
+        self.assertEqual(account[2]["target"], email)
+        self.assertNotIn(password, str(account))
+        self.assertNotIn(signed_in, str(account))
+
     def test_widget_brand_links_and_alert_defaults(self):
         path = "/api/sites/new"
         for field in ("brand_url", "accessibility_brand_url"):
@@ -421,6 +480,72 @@ class ServiceTests(unittest.TestCase):
         )
         self.assertEqual(report["feedback"][0]["message"], "Useful page")
 
+    def test_mcp_hosted_oauth(self):
+        resource = self.http.get("/.well-known/oauth-protected-resource/bridge/mcp").json()["resource"]
+        callback = "https://chatgpt.com/connector/oauth/sitekraken-test"
+        client = self.http.post("/register", json={"redirect_uris": [callback]})
+        self.assertEqual(client.status_code, 201, client.text)
+        credentials = client.json()
+        self.assertEqual(credentials["token_endpoint_auth_method"], "client_secret_post")
+        stable = self.http.post("/register", json={
+            "redirect_uris": ["https://chatgpt.com/connector_platform_oauth_redirect"],
+            "token_endpoint_auth_method": "none",
+        })
+        self.assertEqual(stable.status_code, 201, stable.text)
+        for bad in (
+            "https://chatgpt.com.example.org/connector/oauth/sitekraken-test",
+            "https://chatgpt.com:8443/connector/oauth/sitekraken-test",
+            callback + "?next=https://example.org",
+        ):
+            with self.subTest(callback=bad):
+                self.assertEqual(self.http.post("/register", json={"redirect_uris": [bad]}).status_code, 400)
+        verifier = secrets.token_urlsafe(40)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        authorize = {
+            "client_id": credentials["client_id"], "response_type": "code",
+            "redirect_uri": callback, "code_challenge": challenge, "code_challenge_method": "S256",
+            "resource": resource, "scope": "analytics:read", "state": "hosted-state",
+        }
+        denied = self.http.get("/authorize", params={
+            **authorize, "redirect_uri": "https://chatgpt.com/connector/oauth/other-client",
+        })
+        self.assertEqual(denied.status_code, 400)
+        response = self.http.get("/authorize", params=authorize)
+        self.assertEqual(response.status_code, 302, response.text)
+        decision = self.http.post("/api/mcp/consent", headers=self.admin, json={
+            "request_id": urlsplit(response.headers["Location"]).fragment, "site": self.key,
+        })
+        returned = urlsplit(decision.json()["redirect"])
+        self.assertEqual(returned.geturl().split("?")[0], callback)
+        query = parse_qs(returned.query)
+        self.assertEqual(query["state"], ["hosted-state"])
+        exchange = {
+            "grant_type": "authorization_code", "code": query["code"][0],
+            "client_id": credentials["client_id"], "code_verifier": verifier,
+            "resource": resource, "redirect_uri": callback,
+        }
+        self.assertEqual(self.http.post("/token", data=exchange).status_code, 401)
+        issued = self.http.post("/token", data={**exchange, "client_secret": credentials["client_secret"]})
+        self.assertEqual(issued.status_code, 200, issued.text)
+        revoked = self.http.post("/revoke", data={
+            "client_id": credentials["client_id"], "client_secret": credentials["client_secret"],
+            "token": issued.json()["access_token"],
+        })
+        self.assertEqual(revoked.status_code, 200, revoked.text)
+
+    def call_mcp(self, token, name="websites", **arguments):
+        for _ in range(10):
+            response = self.http.post("/bridge/mcp", headers={
+                "Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream",
+            }, json={
+                "jsonrpc": "2.0", "method": "tools/call", "id": 1,
+                "params": {"name": name, "arguments": arguments},
+            })
+            if response.status_code != 429:
+                return response
+            time.sleep(0.2)
+        return response
+
     def test_mcp_oauth(self):
         second_config = {**self.config, "name": "Second MCP website"}
         second = self.http.put(
@@ -435,7 +560,7 @@ class ServiceTests(unittest.TestCase):
         challenge = self.http.post("/bridge/mcp").headers["WWW-Authenticate"]
         self.assertIn("/.well-known/oauth-protected-resource/bridge/mcp", challenge)
         discovery = self.http.get("/.well-known/oauth-authorization-server").json()
-        self.assertEqual(discovery["token_endpoint_auth_methods_supported"], ["none"])
+        self.assertEqual(discovery["token_endpoint_auth_methods_supported"], ["none", "client_secret_post"])
         redirect_uri = "http://127.0.0.1:44000/callback"
         registration = {"redirect_uris": [redirect_uri], "token_endpoint_auth_method": "none"}
         rejected = self.http.post("/register", json={
@@ -487,13 +612,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(issued.status_code, 200, issued.text)
         self.assertEqual(self.http.post("/token", data=exchange).status_code, 400)
 
-        def tool(token, name="websites", **args):
-            return self.http.post("/bridge/mcp", headers={
-                "Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream",
-            }, json={
-                "jsonrpc": "2.0", "method": "tools/call", "id": 1,
-                "params": {"name": name, "arguments": args},
-            })
+        tool = self.call_mcp
 
         tokens = issued.json()
         first = tool(tokens["access_token"])
@@ -503,8 +622,21 @@ class ServiceTests(unittest.TestCase):
         sites = result.get("structuredContent") or json.loads(result["content"][0]["text"])
         self.assertEqual(sites, {self.key: self.config["name"], second: second_config["name"]})
         for site in sites:
-            self.assertFalse(tool(tokens["access_token"], "analytics", site=site).json()["result"]["isError"])
-        self.assertTrue(tool(tokens["access_token"], "analytics", site=unapproved).json()["result"]["isError"])
+            result = tool(tokens["access_token"], "analytics", site=site).json()["result"]
+            self.assertFalse(result["isError"], result)
+            payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+            self.assertIn("total", payload)
+            self.assertNotIn("feedback", payload)
+            self.assertNotIn("journeys", payload)
+        self.assertFalse(tool(tokens["access_token"], "traffic_history", site=self.key).json()["result"]["isError"])
+        for name in (
+            "analytics", "click_events", "consent_stats", "accessibility_stats",
+            "feedback_stats", "journey_stats", "live_visitors",
+        ):
+            with self.subTest(tool=name):
+                denied = tool(tokens["access_token"], name, site=unapproved).json()["result"]
+                self.assertTrue(denied["isError"], denied)
+                self.assertIn("does not have access", denied["content"][0]["text"])
 
         second_path = "/api/mcp/connections/" + second
         second_grants = self.http.get(second_path, headers=self.admin).json()["connections"]
@@ -519,6 +651,8 @@ class ServiceTests(unittest.TestCase):
             {self.key: self.config["name"]},
         )
         self.assertTrue(tool(tokens["access_token"], "traffic_history", site=second).json()["result"]["isError"])
+        audit = self.http.get("/api/audit", params={"site": second}, headers=self.admin).json()
+        self.assertEqual([event["action"] for event in audit["events"][:2]], ["mcp.revoked", "mcp.approved"])
         refresh = {"client_id": client, "grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
         rotated = self.http.post("/token", data=refresh)
         self.assertEqual(rotated.status_code, 200, rotated.text)
@@ -569,43 +703,111 @@ class ServiceTests(unittest.TestCase):
     def test_mcp(self):
         path = "/bridge/mcp"
         self.assertEqual(self.http.post(path, headers=self.admin).status_code, 401)
-        headers = {
-            "Authorization": "Bearer " + os.environ["TEST_TOKEN"],
-            "Accept": "application/json, text/event-stream",
-        }
-        result = self.http.post(
-            path,
-            headers=headers,
-            json={
-                "jsonrpc": "2.0",
-                "method": "tools/call",
-                "params": {
-                    "name": "analytics",
-                    "arguments": {"site": self.key, "days": 7},
-                },
-                "id": 1,
-            },
-        )
-        self.assertEqual(result.status_code, 200)
-        data = result.json()["result"]
-        self.assertFalse(data["isError"], str(data)[:160])
-        payload = data.get("structuredContent") or json.loads(
-            data["content"][0]["text"]
-        )
-        self.assertIn("total", payload)
-        self.assertNotIn("feedback", payload)
-        self.assertNotIn("journeys", payload)
-        history = self.http.post(
-            path,
-            headers=headers,
-            json={
-                "jsonrpc": "2.0",
-                "method": "tools/call",
-                "params": {"name": "traffic_history", "arguments": {"site": self.key}},
-                "id": 2,
-            },
-        )
-        self.assertFalse(history.json()["result"]["isError"])
+        for token in ("unused-retired-token", secrets.token_urlsafe(32)):
+            denied = self.http.post(path, headers={"Authorization": "Bearer " + token})
+            self.assertEqual(denied.status_code, 401)
+            self.assertIn("oauth-protected-resource", denied.headers["WWW-Authenticate"])
+        backend = {"Authorization": "Bearer " + os.environ["MCP_BACKEND_SECRET"]}
+        for path in ("/internal/reports", "/internal/mcp-access"):
+            response = self.http.get("http://127.0.0.1:8000" + path, headers=backend)
+            self.assertEqual(response.status_code, 401, response.text)
+
+    def mcp_access_token(self, site):
+        redirect_uri = "http://127.0.0.1:44000/callback"
+        client = self.http.post("/register", json={
+            "redirect_uris": [redirect_uri], "token_endpoint_auth_method": "none",
+        }).raise_for_status().json()["client_id"]
+        verifier = secrets.token_urlsafe(40)
+        proof = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        authorize = self.http.get("/authorize", params={
+            "client_id": client, "redirect_uri": redirect_uri, "response_type": "code",
+            "code_challenge": proof, "code_challenge_method": "S256",
+        })
+        self.assertEqual(authorize.status_code, 302, authorize.text)
+        decision = self.http.post("/api/mcp/consent", headers=self.admin, json={
+            "request_id": urlsplit(authorize.headers["Location"]).fragment, "sites": [site],
+        }).raise_for_status()
+        code = parse_qs(urlsplit(decision.json()["redirect"]).query)["code"][0]
+        tokens = self.http.post("/token", data={
+            "client_id": client, "grant_type": "authorization_code", "code": code,
+            "redirect_uri": redirect_uri, "code_verifier": verifier,
+        }).raise_for_status().json()
+        return tokens["access_token"]
+
+    def test_mcp_aggregate_stats(self):
+        site = self.http.put("/api/sites/new", headers=self.admin, json={
+            **self.config, "banner": True, "accessibility": True, "journeys": True,
+        }).raise_for_status().json()["id"]
+        path = "/collect/" + site
+
+        def event(kind, **values):
+            return {"kind": kind, "path": "/pricing", "consented": True, **values}
+
+        journey = "a" * 32
+        control = {"target": "Start trial", "destination": "https://example.org/start?secret=private"}
+        events = [
+            event("button", **control, journey=journey, seq=2),
+            event("button", **control),
+            event("button", target="See pricing"),
+            event("link", target="See docs", destination="https://example.org/docs"),
+            event("consent", target="Allowed"),
+            event("accessibility", target="Opened"),
+            event("enabled", target="Larger text"),
+            event("feedback_widget", target="Submitted"),
+            event("page", journey=journey, seq=1),
+            event("page", journey=journey, seq=3, path="/started"),
+        ]
+        self.http.post(path, headers=self.origin, json=events).raise_for_status()
+        self.http.post(path, headers=self.origin, json=event(
+            "feedback", message="A private feedback message", rating=4,
+        )).raise_for_status()
+        self.http.post(path, headers=self.origin, json=event(
+            "pulse", tab="a" * 24,
+        )).raise_for_status()
+        token = self.mcp_access_token(site)
+
+        def call(name, **arguments):
+            response = self.call_mcp(token, name, site=site, **arguments).raise_for_status()
+            result = response.json()["result"]
+            self.assertFalse(result["isError"], result)
+            return result.get("structuredContent") or json.loads(result["content"][0]["text"])
+
+        for _ in range(40):
+            clicks = call("click_events", days=1, limit=1)
+            feedback = call("feedback_stats", days=1)
+            if clicks["totals"]["button"] == 3 and feedback["submissions"] == 1:
+                break
+            time.sleep(0.25)
+
+        self.assertEqual(clicks["totals"], {"button": 3, "link": 1})
+        self.assertEqual(len(clicks["rows"]), 2)
+        filtered = call("click_events", kind="button", path="/pricing", label="Start trial",
+                        destination="https://example.org/start", group_by="label")
+        self.assertEqual(filtered["totals"], {"button": 2, "link": 0})
+        self.assertEqual(filtered["rows"], [{"kind": "button", "target": "Start trial", "hits": 2}])
+        daily = call("click_events", kind="button", group_by="day")
+        self.assertEqual(daily["rows"][0]["hits"], 3)
+        self.assertRegex(daily["rows"][0]["day"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(call("click_events", label="' OR 1=1 --")["rows"], [])
+        self.assertNotIn("secret=private", str(clicks))
+
+        consent = call("consent_stats", days=1)
+        self.assertTrue(consent["banner_enabled"])
+        self.assertEqual(consent["approvals"], 1)
+        self.assertEqual(consent["daily"][0]["approvals"], 1)
+        self.assertFalse(consent["decline_tracking_enabled"])
+        a11y = call("accessibility_stats", days=1)
+        self.assertIn({"kind": "enabled", "label": "Larger text", "n": 1}, a11y["interactions"])
+        self.assertEqual(feedback["submissions"], 1)
+        self.assertEqual(feedback["ratings"], [{"rating": 4, "rating_scale": 5, "n": 1}])
+        self.assertNotIn("A private feedback message", str(feedback))
+        journeys = call("journey_stats", days=1)
+        self.assertEqual(journeys["sampled_page_steps"], 2)
+        self.assertEqual(journeys["path_flow"]["links"], [
+            {"step": 0, "source": "/pricing", "target": "/started", "count": 1},
+        ])
+        self.assertNotIn(journey, str(journeys))
+        self.assertEqual(call("live_visitors"), {"active_tabs": 1, "window_seconds": 90})
 
 
 if __name__ == "__main__":

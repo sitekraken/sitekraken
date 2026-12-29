@@ -93,7 +93,6 @@ services:
     command: ["uvicorn","app.integrations:app","--host","0.0.0.0","--port","8001","--no-access-log"]
     environment:
       MCP_BACKEND_SECRET: ${MCP_BACKEND_SECRET:?}
-      MCP_TOKEN: ${MCP_TOKEN:-}
       MCP_PUBLIC_ORIGIN: ${MCP_PUBLIC_ORIGIN:-http://127.0.0.1:${SITE_PORT:-8140}}
     networks: [private]
     restart: unless-stopped

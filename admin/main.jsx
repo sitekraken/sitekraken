@@ -338,6 +338,7 @@ function App() {
           key={creating ? "new" : site}
           id={creating ? "new" : site}
           config={creating ? undefined : config}
+          owner={account.owner}
           overviewHref={dashboardHref}
           onCreate={siteCreated}
           onSave={(value) => setSites((current) => current && { ...current, [site]: value })}

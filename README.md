@@ -7,9 +7,9 @@
 [![React dashboard](https://img.shields.io/badge/dashboard-React-087EA4?logo=react&logoColor=white)](admin/)
 [![GitHub Pages deployment](https://github.com/sitekraken/sitekraken/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/sitekraken/sitekraken/actions/workflows/pages.yml)
 
-SiteKraken is an **open-source website experience platform** you run on your own server. Use privacy-first analytics to see where visitors get stuck, collect feedback to understand why, and offer accessibility controls that make your site easier to use.
+SiteKraken provides **self-hosted web analytics and visitor tools**. Use privacy-first analytics to see where visitors get stuck, collect feedback to understand why, and offer accessibility controls that make your site easier to use.
 
-Cookies are off by default. You can also connect an AI assistant through MCP to ask questions about aggregate reports.
+Cookies are off by default. Connect an AI assistant through MCP to ask about traffic, clicks, consent, feedback ratings, accessibility, and visitor journeys.
 
 ## Choose a deployment
 
@@ -108,7 +108,8 @@ Click **Overview** to switch reports. Detailed reports offer Today and 7-, 30-, 
 - **Alert banner** displays a full-width announcement with independently saved Info, Warning, and Alert styling.
 - **Journeys → Page flow** shows page transitions as a scrollable diagram when journeys are enabled.
 - **Settings → Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days. Change a member’s role before or after they join using the dropdown beside their email.
-- **MCP** lets a compatible AI assistant read aggregate reports. Enable access under **Admin → MCP** for each eligible site, then connect Codex and select the sites to share using your SiteKraken account. For hosted instances, set the public HTTPS origin with `MCP_PUBLIC_ORIGIN`. A legacy shared token can still read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
+- **Audit log** under **Admin** records site settings edits, team changes, and MCP access changes. The server owner can also view account and sign-in activity.
+- **MCP** lets a compatible AI assistant read aggregate reports. Enable access under **Admin → MCP** for each eligible site, then connect Codex and select the sites to share using your SiteKraken account. For hosted instances, set the public HTTPS origin with `MCP_PUBLIC_ORIGIN`. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
 
 See [tracking and privacy](docs/tracking.md) for more on cookies, clicks, and single-page apps.
 

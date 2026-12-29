@@ -14,5 +14,3 @@ services:
     envVars:
       - key: REGISTRATION_KEY
         generateValue: true
-      - key: MCP_TOKEN
-        generateValue: true

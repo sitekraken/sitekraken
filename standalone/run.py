@@ -25,7 +25,7 @@ def start(name, *args, **options):
             "MCP_BACKEND_SECRET",
             "REGISTRATION_KEY",
         },
-        "mcp": {"MCP_TOKEN", "MCP_BACKEND_SECRET"},
+        "mcp": {"MCP_BACKEND_SECRET"},
         "worker": {"DB_PASSWORD", "KV_PASSWORD"},
         "clickhouse": {"DB_PASSWORD"},
     }.get(name, set())
@@ -35,7 +35,6 @@ def start(name, *args, **options):
         "KV_PASSWORD",
         "MCP_BACKEND_SECRET",
         "REGISTRATION_KEY",
-        "MCP_TOKEN",
     }
     env = {k: v for k, v in os.environ.items() if k not in private or k in needed}
     children[name] = subprocess.Popen(args, env=env, **options)
@@ -79,6 +78,8 @@ def shutdown():
 
 
 def main():
+    # Upgraded deployments may still supply the retired credential.
+    os.environ.pop("MCP_TOKEN", None)
     os.umask(0o077)
     account = pwd.getpwnam("postgres")
     root.mkdir(exist_ok=True)
@@ -98,12 +99,9 @@ def main():
         "PG_PASSWORD",
         "DB_PASSWORD",
         "KV_PASSWORD",
-        "MCP_TOKEN",
         "MCP_BACKEND_SECRET",
     ]:
         f = root / key
-        if key == "MCP_TOKEN" and os.getenv(key):
-            continue
         if not f.exists():
             f.write_text(secrets.token_hex(32))
         os.environ[key] = f.read_text().strip()
