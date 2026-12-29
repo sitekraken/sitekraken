@@ -10,7 +10,7 @@ function info(title, modal) {
   button.onclick = () =>
     modal(
       title,
-      `<p>${explanations[title]}</p><a href="${new URL("./docs/", import.meta.url).href}#${anchor(title)}">Report reference →</a>`,
+      `<p>${explanations[title]}</p><a class="report-learn-more" href="${new URL("./docs/", import.meta.url).href}#${anchor(title)}">Learn more <span aria-hidden="true">→</span></a>`,
     );
   return button;
 }

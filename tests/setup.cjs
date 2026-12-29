@@ -110,6 +110,7 @@ const assert = require("node:assert/strict");
         skip ? "Quick setup verified" : "Custom mobile setup verified",
       );
     }
+    await p.getByRole("button", { name: "Menu", exact: true }).click();
     await p.click("#settings");
     await p.fill("[name=name]", "Updated website");
     await p.route(

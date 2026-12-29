@@ -3,18 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>SiteKraken · Open-source website experience platform</title>
+    <title>SiteKraken · Open-source Website Experience Platform</title>
     <meta
       name="description"
-      content="Understand how visitors use your site, collect feedback and improve accessibility with SiteKraken, a self-hosted website experience platform."
+      content="Understand how visitors use your site, collect feedback, and improve accessibility with SiteKraken, a self-hosted website experience platform."
     />
     <meta
       property="og:title"
-      content="SiteKraken · Open-source website experience platform"
+      content="SiteKraken · Open-source Website Experience Platform"
     />
     <meta
       property="og:description"
-      content="Bring privacy-first analytics, visitor feedback and accessibility tools together on your own server."
+      content="Bring privacy-first analytics, visitor feedback, and accessibility tools together on your own server."
     />
     <meta property="og:type" content="website" />
     <link rel="icon" href="/logos/kraken-small.svg" />
@@ -33,24 +33,33 @@
         ><a class="desktop" href="/docs/#hosting">Self-hosting</a
         ><a href="/docs/">Docs</a
         ><a class="primary" href="/demo/">Try demo ↗</a>
+        <a
+          class="nav-repo"
+          href="https://github.com/sitekraken/sitekraken"
+          aria-label="View SiteKraken on GitHub"
+          title="View repository on GitHub"
+        >
+          <img src="/logos/github.svg" alt="" width="20" height="20" />
+        </a>
       </nav>
     </header>
     <main id="main">
       <section class="hero">
         <img src="/logos/kraken.svg" alt="" width="94" height="94" />
-        <div class="category">Open-source website experience platform</div>
-        <h1>A better experience<br />for <em>every visitor</em></h1>
+        <div class="category">
+          <span>Open-source Website Experience Platform</span>
+          <a class="license-badge" href="/license.txt">MIT license</a>
+        </div>
+        <h1>Analytics, feedback, accessibility, and more</h1>
         <p>
-          See where visitors get stuck, ask for feedback and make your site
-          easier to use with built-in accessibility tools.
+          See how visitors use your site, hear what they need, and manage
+          visitor tools and announcements from one dashboard.
         </p>
         <div class="actions">
           <a class="primary" href="/docs/#start">Get started →</a
           ><a href="/demo/">Explore the demo ↗</a>
         </div>
-        <small
-          >Self-hosted · Privacy-first analytics · Cookies off by default</small
-        >
+        <small>Self-hosted · Privacy-first</small>
       </section>
       <nav class="jump" aria-label="Explore SiteKraken">
         <a href="#analytics">Analytics</a><a href="#privacy">Privacy</a
@@ -80,9 +89,10 @@
         </div>
       </section>
       <div class="chapter">
-        <h2>From the first visit<br />to the <em>next click</em></h2>
+        <h2>Understand how visitors navigate <em>your site</em></h2>
         <p>
-          See how people find their way around a site with these sample reports.
+          See where visitors land, what they click, and which pages they visit
+          next.
         </p>
       </div>
       <section class="wide-panel mint">
@@ -170,17 +180,21 @@
             Learn which pages are popular without setting cookies. If you want
             to recognize returning visitors, you can ask their permission first.
           </p>
-          <div class="paper">
-            <b>Privacy settings</b
-            ><label class="example-switch"
-              >Recognize returning browsers<input
-                id="cookie-example"
-                type="checkbox"
-                role="switch"
-            /></label>
-            <p id="cookie-state" role="status">Cookie-free page views.</p>
-          </div>
-          <a href="/docs/#privacy">Read about consent →</a>
+          <dl class="paper privacy-options">
+            <div>
+              <dt>Cookie-free by default</dt>
+              <dd>
+                See page views and traffic trends without a visitor cookie.
+              </dd>
+            </div>
+            <div>
+              <dt>Optional visitor recognition</dt>
+              <dd>
+                Enable the consent banner to ask before recognizing returning
+                browsers.
+              </dd>
+            </div>
+          </dl>
         </section>
         <section class="panel ice">
           <small>Traffic trends</small>
@@ -197,48 +211,153 @@
         </section>
       </div>
       <div class="chapter" id="widgets">
-        <h2>Give visitors a <em>voice</em></h2>
+        <h2>One tag, <em>multiple widgets</em></h2>
       </div>
-      <section class="wide-panel peach">
-        <div>
-          <small>Feedback</small>
-          <h2>Find out what’s missing</h2>
-          <p>
-            A traffic chart can show where people leave. A quick rating and a
-            comment can tell you what was missing.
-          </p>
-          <a href="/docs/#widgets">Explore feedback →</a>
+      <div class="widget-stack">
+        <div
+          class="widget-pages"
+          role="navigation"
+          aria-label="Widget previews"
+        >
+          <a href="#widget-analytics" aria-current="location">Analytics</a>
+          <a href="#widget-feedback">Feedback</a>
+          <a href="#widget-accessibility">Accessibility</a>
+          <a href="#widget-cookies">Cookie banner</a>
+          <a href="#alerts">Sitewide alerts</a>
+          <a href="#widget-toolbox">Website tools</a>
         </div>
-        <div class="paper feedback">
-          <b>How helpful was this page?</b>
-          <div id="rating" role="group" aria-label="Sample feedback rating">
-            <button>1</button><button>2</button><button>3</button
-            ><button>4</button><button>5</button>
+        <span class="widget-step" id="widget-analytics"></span>
+        <section class="wide-panel ice widget-card">
+          <div>
+            <small>Analytics</small>
+            <h2>See what visitors do</h2>
+            <p>
+              Track page views, clicks, and the paths visitors take through your
+              site. Compare traffic over time to see what changed after a
+              launch.
+            </p>
+            <a href="/docs/#reports">Explore analytics →</a>
           </div>
-        </div>
-      </section>
-      <section class="wide-panel reverse lavender">
-        <div>
-          <small>Accessibility</small>
-          <h2>Make reading more comfortable</h2>
-          <p>
-            Let visitors adjust how your site looks to make it easier to read.
-            See which options they rely on to guide your next design update.
-          </p>
-          <a href="/accessibility/">Accessibility and limitations →</a>
-        </div>
-        <div class="paper reader">
-          <div class="switcher" role="group" aria-label="Reading preview">
-            <button aria-pressed="false" data-mode="large">Larger text</button
-            ><button aria-pressed="false" data-mode="space">Spacing</button
-            ><button aria-pressed="false" data-mode="dark">Contrast</button>
+          <div
+            class="paper widget-traffic"
+            role="img"
+            aria-label="Illustration of page views trending upward"
+          >
+            <b>Page views</b>
+            <div class="widget-traffic-bars" aria-hidden="true">
+              <i style="--bar-height: 34%"></i><i style="--bar-height: 50%"></i>
+              <i style="--bar-height: 42%"></i><i style="--bar-height: 63%"></i>
+              <i style="--bar-height: 58%"></i><i style="--bar-height: 76%"></i>
+              <i style="--bar-height: 68%"></i><i style="--bar-height: 92%"></i>
+            </div>
           </div>
-          <p>
-            Larger letters, wider spacing and stronger contrast can make text
-            easier to follow.
-          </p>
-        </div>
-      </section>
+        </section>
+        <span class="widget-step" id="widget-feedback"></span>
+        <section class="wide-panel peach widget-card">
+          <div>
+            <small>Feedback</small>
+            <h2>Find out what’s missing</h2>
+            <p>
+              A traffic chart can show where people leave. A quick rating and a
+              comment can tell you what was missing.
+            </p>
+            <a href="/docs/#widgets">Explore feedback →</a>
+          </div>
+          <div class="paper feedback">
+            <b>How helpful was this page?</b>
+            <div id="rating" role="group" aria-label="Sample feedback rating">
+              <button>1</button><button>2</button><button>3</button
+              ><button>4</button><button>5</button>
+            </div>
+          </div>
+        </section>
+        <span class="widget-step" id="widget-accessibility"></span>
+        <section class="wide-panel reverse lavender widget-card">
+          <div>
+            <small>Accessibility</small>
+            <h2>Make reading more comfortable</h2>
+            <p>
+              Let visitors adjust how your site looks to make it easier to read.
+              See which options they rely on to guide your next design update.
+            </p>
+            <a href="/accessibility/">Accessibility and limitations →</a>
+          </div>
+          <div class="paper reader">
+            <div class="switcher" role="group" aria-label="Reading preview">
+              <button aria-pressed="false" data-mode="large">Larger text</button
+              ><button aria-pressed="false" data-mode="space">Spacing</button
+              ><button aria-pressed="false" data-mode="dark">Contrast</button>
+            </div>
+            <p>
+              Larger letters, wider spacing, and stronger contrast can make text
+              easier to follow.
+            </p>
+          </div>
+        </section>
+        <span class="widget-step" id="widget-cookies"></span>
+        <section class="wide-panel mint widget-card">
+          <div>
+            <small>Cookie banner</small>
+            <h2>Let visitors choose</h2>
+            <p>
+              Ask for permission before setting SiteKraken’s optional analytics
+              cookies. Let visitors return to Cookie settings if they change
+              their mind.
+            </p>
+            <a href="/docs/#privacy">Explore cookie controls →</a>
+          </div>
+          <div class="paper widget-cookie-preview">
+            <img src="/cookie-icon.svg" alt="" width="24" height="24" />
+            <b>Cookies and analytics</b>
+            <p>Allow optional analytics cookies?</p>
+            <div class="widget-cookie-choices" aria-hidden="true">
+              <span>Decline</span><span>Accept cookies</span>
+            </div>
+          </div>
+        </section>
+        <span class="widget-step" id="alerts"></span>
+        <section class="wide-panel ice widget-card">
+          <div>
+            <small>Sitewide alerts</small>
+            <h2>Post a sitewide alert</h2>
+            <p>
+              Share maintenance notices, service updates, or announcements in a
+              full-width banner at the top or bottom of your site.
+            </p>
+            <a href="/docs/#alert-banner">Learn more →</a>
+          </div>
+          <div class="alert-example">
+            <div class="alert-example-message">
+              <span aria-hidden="true">!</span>
+              Scheduled maintenance this Friday at 8 p.m.
+            </div>
+            <div class="alert-example-page" aria-hidden="true">
+              <i></i><i></i><i></i>
+            </div>
+          </div>
+        </section>
+        <span class="widget-step" id="widget-toolbox"></span>
+        <section class="wide-panel lavender widget-card">
+          <div>
+            <small>Website tools</small>
+            <h2>Put visitor controls in one toolbox</h2>
+            <p>
+              Group Feedback, Accessibility, and Cookie settings under an
+              optional button. Visitors open one menu and choose the tool they
+              need.
+            </p>
+            <a href="/docs/#website-tools">Explore the toolbox →</a>
+          </div>
+          <div class="paper widget-toolbox-preview">
+            <img src="/toolbox.svg" alt="" width="26" height="26" />
+            <ul aria-label="Example toolbox menu">
+              <li>Feedback</li>
+              <li>Accessibility</li>
+              <li>Cookie settings</li>
+            </ul>
+          </div>
+        </section>
+      </div>
       <div class="chapter" id="hosting">
         <h2>Run it on <em>your terms</em></h2>
       </div>
@@ -248,7 +367,7 @@
           <h2>Keep your data in your hands</h2>
           <p>
             Host SiteKraken yourself so you decide where your data lives, which
-            sites send data and who can see the results.
+            sites send data, and who can see the results.
           </p>
           <a href="/docs/#hosting">Compare hosting options →</a>
         </div>
@@ -266,7 +385,7 @@
           <h2>Keep pages responsive</h2>
           <p>
             Measure activity in the background so visitors can keep reading,
-            browsing and shopping.
+            browsing, and shopping.
           </p>
           <a href="/docs/#reports">Explore the reports →</a>
         </section>
@@ -397,13 +516,14 @@
         <a href="/lobe-icons-license.txt">License</a>
       </p>
       <section class="faq" id="faq">
-        <h2>Questions, answered</h2>
+        <h2>Frequently asked questions</h2>
         <details>
           <summary>What does SiteKraken cost?</summary>
           <p>
             SiteKraken is available under the
-            <a href="/license.txt">MIT license</a>. You pay for the
-            infrastructure, backups and maintenance you choose.
+            <a href="/license.txt">MIT license</a> and is 100% free to
+            download. You pay for the infrastructure, backups, and
+            maintenance you choose.
           </p>
         </details>
         <details>
@@ -420,7 +540,7 @@
           <summary>Can I manage multiple websites with one account?</summary>
           <p>
             Yes. The server owner can add multiple websites to one installation.
-            Each site has its own reports, widget settings and team. Use the
+            Each site has its own reports, widget settings, and team. Use the
             website menu to switch between sites you have access to.
           </p>
         </details>
@@ -443,7 +563,7 @@
         <img width="64" src="/logos/kraken.svg" alt="" />
         <h2>See what you can learn</h2>
         <p>
-          Explore Acme Corp’s traffic, visitor feedback and accessibility
+          Explore Acme Corp’s traffic, visitor feedback, and accessibility
           reports.
         </p>
         <a class="primary" href="/demo/">Open the demo ↗</a>
@@ -472,7 +592,7 @@
       </div>
       <p>
         Examples use simulated data. Site operators manage their own
-        infrastructure, privacy settings and visitor notices.
+        infrastructure, privacy settings, and visitor notices.
         <a href="/disclaimer/">Read the full disclaimer.</a>
       </p>
     </footer>

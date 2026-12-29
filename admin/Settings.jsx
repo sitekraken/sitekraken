@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { settingsNav } from "./settingsNav.js";
 import { team } from "../app/static/team.js";
 import { modal } from "./dialogs.js";
@@ -21,10 +21,13 @@ const defaults = {
 const toggles = [
   "cookies",
   "banner",
+  "banner_preferences_button",
   "clicks",
   "journeys",
+  "global_widget_button",
   "accessibility",
   "feedback",
+  "alert",
   "rating_enabled",
   "mcp",
 ];
@@ -34,9 +37,57 @@ const sections = {
   banner: "Cookie banner",
   accessibility: "Accessibility",
   feedback: "Feedback",
+  alert: "Alert banner",
   connection: "MCP connection",
   team: "Team",
 };
+
+function McpConnection() {
+  const [connection, setConnection] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api("mcp-config").then(
+      (result) => {
+        if (active) setConnection(result);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (failed) return <p>Could not load the MCP connection settings.</p>;
+  if (!connection) return <p role="status">Loading MCP connection…</p>;
+  return (
+    <>
+      <p>
+        Authentication ·{" "}
+        {connection.mode === "oauth" ? "OAuth" : "Shared token"}
+      </p>
+      <p>
+        Server URL ·{" "}
+        <code>{connection.resource || location.origin + "/bridge/mcp"}</code>
+      </p>
+      {connection.mode === "oauth" && (
+        <p>
+          Provider · <code>{connection.issuer}</code>
+          <br />
+          Required scope · <code>{connection.scope}</code>
+        </p>
+      )}
+      <p>
+        Enabling MCP includes this site’s aggregate reports for clients
+        authorized by your server.
+      </p>
+      <p>
+        <a href="/docs/#mcp-oauth">Configure OAuth for MCP</a>
+      </p>
+    </>
+  );
+}
 
 export function Settings({ id, config: initial = defaults, onSave }) {
   const config = useRef(initial).current;
@@ -138,6 +189,31 @@ export function Settings({ id, config: initial = defaults, onSave }) {
           <form ref={ref} onSubmit={save}>
             <article id="general">
               <h2>General</h2>
+              {toggle(
+                "global_widget_button",
+                "Group widgets under one Website tools button",
+              )}
+              <p>
+                Combines enabled Accessibility, Feedback and Cookie settings
+                controls. Cookie settings appears after a choice when its button
+                is enabled.
+              </p>
+              <div className="global-widget-branding">
+                <label>
+                  Button label
+                  <input
+                    name="global_widget_label"
+                    maxLength={32}
+                    defaultValue={config.global_widget_label ?? ""}
+                    placeholder="Leave blank for icon only"
+                  />
+                </label>
+                <div
+                  dangerouslySetInnerHTML={{
+                    __html: appearance(config, "global_widget"),
+                  }}
+                />
+              </div>
               {field("name", "Website name", 80)}
               <label>
                 Allowed origins · one per line
@@ -172,6 +248,31 @@ export function Settings({ id, config: initial = defaults, onSave }) {
             </article>
             <article id="banner">
               <h2>Cookie banner</h2>
+              {toggle(
+                "banner_preferences_button",
+                "Show Cookie settings button",
+              )}
+              <p>
+                Visitors can reopen the banner after accepting or declining.
+                Enable cookie recognition and the built-in banner to use this
+                button.
+              </p>
+              <div className="cookie-button-branding">
+                <label>
+                  Cookie settings button label
+                  <input
+                    name="banner_preferences_label"
+                    maxLength={32}
+                    defaultValue={config.banner_preferences_label ?? ""}
+                    placeholder="Leave blank for icon only"
+                  />
+                </label>
+                <div
+                  dangerouslySetInnerHTML={{
+                    __html: appearance(config, "banner_preferences"),
+                  }}
+                />
+              </div>
               <div dangerouslySetInnerHTML={{ __html: editor(config) }} />
             </article>
             <article id="accessibility">
@@ -247,14 +348,61 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 successful submissions.
               </p>
             </article>
+            <article id="alert">
+              <h2>Alert banner</h2>
+              {toggle("alert", "Show alert banner")}
+              <p>
+                Display a full-width message at the top or bottom of your
+                website.
+              </p>
+              <label>
+                Banner type
+                <select
+                  name="alert_type"
+                  defaultValue={config.alert_type ?? "alert"}
+                >
+                  <option value="info">Info</option>
+                  <option value="warning">Warning</option>
+                  <option value="alert">Alert</option>
+                </select>
+              </label>
+              <label>
+                Banner position
+                <select
+                  name="alert_side"
+                  defaultValue={config.alert_side ?? "top"}
+                >
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
+                </select>
+              </label>
+              <label>
+                Banner message
+                <textarea
+                  name="alert_text"
+                  rows="3"
+                  maxLength={500}
+                  defaultValue={config.alert_text ?? ""}
+                />
+              </label>
+              {["info", "warning", "alert"].map((type) => (
+                <div
+                  key={type}
+                  data-alert-style={type}
+                  hidden={type !== (config.alert_type ?? "alert")}
+                  dangerouslySetInnerHTML={{
+                    __html: appearance(
+                      config,
+                      type === "alert" ? "alert" : "alert_" + type,
+                    ),
+                  }}
+                />
+              ))}
+            </article>
             <article id="connection">
               <h2>MCP connection</h2>
               {toggle("mcp", "Allow read-only MCP access")}
-              <p>Bearer token required at {location.origin}/bridge/mcp</p>
-              <p>
-                Enabling this grants the server’s shared MCP token access to
-                aggregate reports for this site.
-              </p>
+              <McpConnection />
             </article>
             <div className="savebar">
               <span role="status" id="status" />

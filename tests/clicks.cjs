@@ -41,11 +41,31 @@ const server = http.createServer((req, res) => {
  <script>document.addEventListener("click",e=>{if(e.target.closest("#docs"))e.preventDefault()})</script>`);
 });
 async function run(browser, mode) {
+  const grouped = !integration && mode === "aggregate";
   const config = {
+    ...(grouped
+      ? {
+          global_widget_button: true,
+          feedback: true,
+          accessibility: true,
+          label: "Feedback",
+          prompt: "Share feedback",
+          side: "right",
+          accessibility_color: "#182641",
+          feedback_color: "#182641",
+        }
+      : {}),
+    alert: mode === "aggregate" || mode === "journey",
+    alert_side: mode === "journey" ? "top" : "bottom",
+    alert_type: mode === "journey" ? "info" : "warning",
+    alert_info_color: "#18365c",
+    alert_warning_color: "#713b0d",
+    alert_text: "Scheduled maintenance on Friday",
     name: "Clicks " + mode,
     origins: [origin],
     cookies: mode !== "journey",
     banner: mode !== "journey",
+    banner_preferences_button: ["aggregate", "decline"].includes(mode),
     clicks: mode !== "off",
     journeys: mode === "journey",
   };
@@ -64,6 +84,15 @@ async function run(browser, mode) {
     }
     if (integration) return route.continue();
     const headers = { "Access-Control-Allow-Origin": origin };
+    if (path.endsWith("/global_widget.png"))
+      return route.fulfill({
+        headers,
+        contentType: "image/png",
+        body: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kvXcAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      });
     if (path.startsWith("/collect/"))
       return route.fulfill({
         headers,
@@ -76,16 +105,109 @@ async function run(browser, mode) {
         "/journeys.js",
         "/banner.js",
         "/modal.js",
+        "/alert-icon.svg",
+        "/alert-info.svg",
+        "/alert-warning.svg",
+        "/cookie-icon.svg",
+        "/toolbox.svg",
       ].includes(path)
     )
       return route.abort();
     return route.fulfill({
       headers,
-      contentType: "application/javascript",
+      contentType: path.endsWith(".svg")
+        ? "image/svg+xml"
+        : "application/javascript",
       body: readFileSync("app/static" + path),
     });
   });
   await page.goto(origin + "/" + id + "?token=secret");
+  if (config.alert) {
+    const announcement = page.getByRole("complementary", {
+      name: "Announcement",
+    });
+    await announcement.waitFor();
+    assert.equal(await announcement.innerText(), config.alert_text);
+    await announcement
+      .locator('img[src$="/alert-' + config.alert_type + '.svg"]')
+      .waitFor();
+    assert.equal(
+      await announcement.evaluate((el) => getComputedStyle(el).backgroundColor),
+      mode === "journey" ? "rgb(24, 54, 92)" : "rgb(113, 59, 13)",
+    );
+    const { x, y, width, height } = await announcement.boundingBox();
+    assert.equal(
+      await announcement
+        .locator("p")
+        .evaluate((el) => getComputedStyle(el).textAlign),
+      "left",
+    );
+    if (mode === "journey") {
+      const body = await page.locator("body").boundingBox();
+      assert.equal(y, body.y);
+      assert.equal(width, body.width);
+      const firstControl = await page
+        .getByRole("button", { name: "Checkout", exact: true })
+        .boundingBox();
+      assert.ok(firstControl.y >= y + height);
+    } else {
+      assert.equal(x, 0);
+      assert.equal(width, page.viewportSize().width);
+      await page.waitForFunction((height) => {
+        const alert = document
+          .querySelector("[data-sk-controls]")
+          .shadowRoot.querySelector(".site-alert");
+        return alert.getBoundingClientRect().bottom < height;
+      }, page.viewportSize().height);
+    }
+  }
+  const preferences = page.getByRole("button", {
+    name: "Cookie settings",
+    exact: true,
+  });
+  const launcher = page.getByRole("button", {
+    name: /^(Website tools|Visit options)$/,
+  });
+  if (grouped) {
+    await launcher.waitFor();
+    await launcher.locator('img[src$="/toolbox.svg"]').waitFor();
+    assert.equal((await launcher.innerText()).trim(), "");
+    await launcher.click();
+    assert.equal(await preferences.isVisible(), false);
+    for (const name of ["Feedback", "Accessibility"]) {
+      await page.getByRole("button", { name, exact: true }).press("Enter");
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
+      const edges = await dialog.evaluate((el) => {
+        const header = el.querySelector("header");
+        return {
+          dialog: el.getBoundingClientRect().toJSON(),
+          header: header.getBoundingClientRect().toJSON(),
+          shellColor: getComputedStyle(el).backgroundColor,
+          headerColor: getComputedStyle(header).backgroundColor,
+          radius: parseFloat(getComputedStyle(el).borderTopLeftRadius),
+          focusInset: parseFloat(
+            getComputedStyle(header.querySelector(".close")).outlineOffset,
+          ),
+        };
+      });
+      assert.equal(edges.dialog.top, edges.header.top);
+      assert.equal(edges.dialog.width, edges.header.width);
+      assert.equal(edges.shellColor, edges.headerColor);
+      assert.ok(edges.radius > 0);
+      assert.ok(edges.focusInset < 0);
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      assert.equal(await launcher.getAttribute("aria-expanded"), "false");
+      await launcher.click();
+    }
+    await launcher.press("Escape");
+  }
+  const openPreferences = async () => {
+    if (grouped) await launcher.click();
+    await preferences.locator('img[src$="/cookie-icon.svg"]').waitFor();
+    assert.equal((await preferences.innerText()).trim(), "");
+    await preferences.click();
+  };
   const press = (label) => page.getByText(label, { exact: true }).click();
   if (mode === "journey") {
     await page.waitForFunction(() =>
@@ -96,7 +218,46 @@ async function run(browser, mode) {
     await page.getByText("Decline", { exact: true }).waitFor();
     await press("Checkout");
     assert.equal((await page.context().cookies()).length, 0);
+    assert.equal(await preferences.isVisible(), false);
     await press(mode === "decline" ? "Decline" : "Accept cookies");
+    if (config.banner_preferences_button) {
+      if (grouped) {
+        config.global_widget_label = "Visit options";
+        config.global_widget_icon = true;
+        config.global_widget_color = "#efe6d5";
+      }
+      await page.reload();
+      if (grouped) {
+        const custom = page.getByRole("button", {
+          name: "Visit options",
+          exact: true,
+        });
+        await custom.waitFor();
+        assert.equal(await custom.innerText(), "Visit options");
+        assert.equal(
+          await custom.evaluate((el) => getComputedStyle(el).backgroundColor),
+          "rgb(239, 230, 213)",
+        );
+        await page.waitForFunction(() => {
+          const image = document
+            .querySelector("[data-sk-controls]")
+            .shadowRoot.querySelector(".tools-launcher img");
+          return (
+            image.src.endsWith("/global_widget.png") && image.naturalWidth > 0
+          );
+        });
+      }
+      await openPreferences();
+      await press(mode === "decline" ? "Accept cookies" : "Decline");
+      assert.equal(
+        (await page.context().cookies()).length,
+        mode === "decline" ? 2 : 1,
+      );
+      await openPreferences();
+      await press(mode === "decline" ? "Decline" : "Accept cookies");
+    } else {
+      assert.equal(await preferences.count(), 0);
+    }
   }
   await press("Checkout");
   await press("Docs");
@@ -202,7 +363,7 @@ async function main() {
       await dashboard.click("#settings");
       const switches = dashboard.getByRole("switch");
       await switches.first().waitFor();
-      assert.equal(await switches.count(), 8);
+      assert.equal(await switches.count(), 11);
       const access = dashboard.locator('[name="accessibility"]');
       const initial = await access.isChecked();
       await access.press("Space");

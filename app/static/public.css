@@ -1,3 +1,5 @@
+@import url("./wordmark.css");
+
 * {
   box-sizing: border-box;
 }
@@ -363,5 +365,63 @@ li {
   }
   .guide {
     overflow-wrap: anywhere;
+  }
+}
+
+header:has(.nav-repo) {
+  --repo-corner-size: 72px;
+  position: relative;
+}
+header nav:has(.nav-repo) {
+  padding-inline-end: calc(var(--repo-corner-size) - 8px);
+}
+.nav-repo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  justify-items: end;
+  align-items: start;
+  width: var(--repo-corner-size);
+  height: var(--repo-corner-size);
+  padding: 10px;
+}
+.nav-repo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #000;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.nav-repo img {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  filter: invert(1);
+}
+.nav-repo:hover::before {
+  background: #262626;
+}
+.nav-repo:focus-visible {
+  outline: 2px solid #245fe3;
+  outline-offset: -2px;
+}
+@media (max-width: 540px) {
+  header:has(.nav-repo) {
+    --repo-corner-size: 56px;
+  }
+  header nav:has(.nav-repo),
+  .tour header nav:has(.nav-repo) {
+    gap: 7px;
+  }
+  header nav:has(.nav-repo) .lock {
+    font-size: clamp(16px, 4.5vw, 18px);
+  }
+  .nav-repo {
+    padding: 8px;
+  }
+  .nav-repo img {
+    width: 19px;
+    height: 19px;
   }
 }

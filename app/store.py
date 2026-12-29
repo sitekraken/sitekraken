@@ -8,6 +8,8 @@ import asyncpg
 import httpx
 from redis.asyncio import Redis
 
+from .path_flow import path_flow
+
 
 def connection(host):
     return Redis(
@@ -86,7 +88,7 @@ async def sql(query, body=b"", **params):
 
 async def report(site_id, days, feedback=False):
     journeys = feedback and (await site(site_id)).get("journeys", False)
-    key = f"report:v7:{int(journeys)}:{site_id}:{days}:{int(feedback)}:{datetime.now(UTC).date()}"
+    key = f"report:v9:{int(journeys)}:{site_id}:{days}:{int(feedback)}:{datetime.now(UTC).date()}"
     if cached := await state.get(key):
         return json.loads(cached)
     start = time.monotonic()
@@ -151,6 +153,11 @@ async def report(site_id, days, feedback=False):
             + where
             + " AND journey!='' AND kind IN ('button','link','section','scroll') GROUP BY kind,path,target,section ORDER BY n DESC LIMIT 20 BY kind"
         )
+        queries["path_pages"] = (
+            "SELECT journey,seq,path FROM events "
+            + where
+            + " AND journey!='' AND kind='page' ORDER BY ts DESC,seq DESC LIMIT 5000"
+        )
         queries["steps"] = (
             "SELECT journey,ts,seq,path,kind,target,destination,section,depth FROM events "
             + where
@@ -163,6 +170,7 @@ async def report(site_id, days, feedback=False):
     data["bounce_days"] = [r for r in bounce if r["dimension"] == "day"]
     data["landings"] = [r for r in bounce if r["dimension"] == "landing"][:20]
     if journeys:
+        data["path_flow"] = path_flow(data.pop("path_pages"))
         grouped = {}
         for step in data.pop("steps"):
             grouped.setdefault(step.pop("journey"), []).append(step)

@@ -44,6 +44,8 @@ export const reports = {
     "Clicks grouped by page, control and section context. Average depth is the mean deepest percentage reached by the time of those clicks, including the first screen.",
   "Scroll milestones":
     "Counts crossings of 25%, 50%, 75% and 100% of the page after the initial screen. Thresholds already visible on load are skipped. A visit can reach multiple milestones.",
+  "Page flow":
+    "Shows observed page-to-page transitions from the latest 5,000 recorded page steps in the period. Scroll to see longer paths and more branches. Consecutive visits to the same path are combined. Band width reflects the number of recorded transitions in the sample.",
   "Recent journeys":
     "Up to 10 tab histories reconstructed from the latest 500 steps. Percentages show maximum page depth reached. Earlier steps may be missing. Separate tabs can create separate journeys.",
   "Latest feedback":

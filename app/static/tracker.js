@@ -320,6 +320,7 @@
     document.addEventListener("auxclick", clicked, true);
   }
   if (
+    !config.alert &&
     !config.feedback &&
     !config.accessibility &&
     !(config.cookies && config.banner && !privateMode)

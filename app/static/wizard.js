@@ -36,7 +36,7 @@ export function websiteWizard(form) {
   byId("general").querySelector("p").textContent =
     "Enter one origin per line, including https:// and any port. Leave blank to block tracking until you add an origin.";
   const name = fields.namedItem("name");
-  const modules = ["accessibility", "feedback"];
+  const modules = ["accessibility", "feedback", "alert"];
   for (const id of modules) {
     const article = byId(id);
     const details = document.createElement("div");
@@ -87,6 +87,7 @@ export function websiteWizard(form) {
       "journeys",
       "accessibility",
       "feedback",
+      "alert",
       "mcp",
     ]) {
       const control = fields[key];

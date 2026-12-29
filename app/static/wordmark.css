@@ -1,0 +1,14 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("./fonts/space-grotesk-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.lock,
+.auth-brand,
+header strong:has(.brand-mark),
+.home strong {
+  font-family: "Space Grotesk", system-ui, sans-serif;
+}

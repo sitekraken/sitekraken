@@ -25,7 +25,7 @@ def start(name, *args, **options):
             "MCP_BACKEND_SECRET",
             "REGISTRATION_KEY",
         },
-        "mcp": {"MCP_TOKEN", "MCP_BACKEND_SECRET"},
+        "mcp": {"MCP_TOKEN", "MCP_BACKEND_SECRET", "MCP_OAUTH_CLIENT_SECRET"},
         "worker": {"DB_PASSWORD", "KV_PASSWORD"},
         "clickhouse": {"DB_PASSWORD"},
     }.get(name, set())
@@ -36,6 +36,7 @@ def start(name, *args, **options):
         "MCP_BACKEND_SECRET",
         "REGISTRATION_KEY",
         "MCP_TOKEN",
+        "MCP_OAUTH_CLIENT_SECRET",
     }
     env = {k: v for k, v in os.environ.items() if k not in private or k in needed}
     children[name] = subprocess.Popen(args, env=env, **options)

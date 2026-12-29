@@ -15,7 +15,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from redis.exceptions import RedisError
 
 from . import auth, clicks, metrics, store, stream, team, widget_events
@@ -31,11 +31,31 @@ class Site(BaseModel):
     journeys: bool = False
     cookies: bool = False
     banner: bool = False
+    banner_preferences_button: bool = False
+    banner_preferences_label: str = Field(default="", max_length=32)
+    banner_preferences_color: str = Field(
+        default="#ffffff", pattern=r"^#[0-9a-fA-F]{6}$"
+    )
+    banner_preferences_icon: str = Field(default="", max_length=65536)
     banner_title: str = Field(default="", max_length=100)
     banner_message: str = Field(default="", max_length=800)
     banner_allow: str = Field(default="", max_length=32)
     banner_decline: str = Field(default="", max_length=32)
+    global_widget_button: bool = False
+    global_widget_label: str = Field(default="", max_length=32)
+    global_widget_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
+    global_widget_icon: str = Field(default="", max_length=65536)
     accessibility: bool = False
+    alert: bool = False
+    alert_type: Literal["info", "warning", "alert"] = "alert"
+    alert_info_color: str = Field(default="#164780", pattern=r"^#[0-9a-fA-F]{6}$")
+    alert_info_icon: str = Field(default="", max_length=65536)
+    alert_warning_color: str = Field(default="#804509", pattern=r"^#[0-9a-fA-F]{6}$")
+    alert_warning_icon: str = Field(default="", max_length=65536)
+    alert_side: Literal["top", "bottom"] = "top"
+    alert_text: str = Field(default="", max_length=500, validate_default=True)
+    alert_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
+    alert_icon: str = Field(default="", max_length=65536)
     feedback: bool = False
     rating_enabled: bool = True
     rating_low: str = Field(default="Very poor", max_length=40)
@@ -61,7 +81,22 @@ class Site(BaseModel):
             raise ValueError("Enter text other than spaces.")
         return value.strip()
 
-    @field_validator("accessibility_icon", "feedback_icon")
+    @field_validator("alert_text")
+    @classmethod
+    def validate_alert_text(cls, value: str, info: ValidationInfo):
+        if info.data.get("alert") and not value.strip():
+            raise ValueError("Enter a message for the alert banner.")
+        return value.strip()
+
+    @field_validator(
+        "accessibility_icon",
+        "feedback_icon",
+        "alert_icon",
+        "global_widget_icon",
+        "alert_info_icon",
+        "alert_warning_icon",
+        "banner_preferences_icon",
+    )
     @classmethod
     def icon(cls, value):
         if value:
@@ -209,6 +244,18 @@ async def guard(request: Request, call_next):
     return response
 
 
+@app.get("/api/mcp-config")
+async def mcp_config():
+    if os.getenv("MCP_OAUTH_ISSUER"):
+        return {
+            "mode": "oauth",
+            "issuer": os.environ["MCP_OAUTH_ISSUER"],
+            "resource": os.getenv("MCP_OAUTH_RESOURCE", ""),
+            "scope": os.getenv("MCP_OAUTH_SCOPE", "analytics:read"),
+        }
+    return {"mode": "token"}
+
+
 @app.get("/api/sites")
 async def sites(request: Request):
     records = await store.pool.fetch(
@@ -273,9 +320,33 @@ async def settings(key: str, request: Request):
 
 
 @app.get("/icons/{key}/{widget}.png")
-async def widget_icon(key: str, widget: Literal["accessibility", "feedback"]):
+async def widget_icon(
+    key: str,
+    widget: Literal[
+        "accessibility",
+        "feedback",
+        "alert",
+        "alert_info",
+        "alert_warning",
+        "banner_preferences",
+        "global_widget",
+    ],
+):
     config = await store.site(key)
-    if not config.get(widget) or not config.get(widget + "_icon"):
+    if widget.startswith("alert"):
+        kind = config.get("alert_type", "alert")
+        selected = "alert" if kind == "alert" else f"alert_{kind}"
+        enabled = config.get("alert") and widget == selected
+    elif widget == "banner_preferences":
+        enabled = all(
+            config.get(name)
+            for name in ("cookies", "banner", "banner_preferences_button")
+        )
+    else:
+        enabled = config.get(
+            "global_widget_button" if widget == "global_widget" else widget
+        )
+    if not enabled or not config.get(widget + "_icon"):
         raise HTTPException(404)
     return Response(base64.b64decode(config[widget + "_icon"]), media_type="image/png")
 

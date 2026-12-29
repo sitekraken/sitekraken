@@ -1,3 +1,5 @@
+@import url("./wordmark.css");
+
 :root {
   --views: #245fe3;
   --visitors: #bd520b;
@@ -603,6 +605,9 @@ dialog .picker {
   justify-content: space-between;
   gap: 8px;
   overflow-wrap: anywhere;
+}
+.options [role="option"] + [role="option"] {
+  margin-top: 5px;
 }
 .options [aria-selected="true"] {
   font-weight: 600;
@@ -1416,5 +1421,157 @@ summary .month-row {
   }
   .decision {
     gap: 7%;
+  }
+}
+
+.admin-site {
+  display: contents;
+}
+.admin-header .admin-menu-toggle {
+  display: none;
+}
+.admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .admin-header .row {
+    column-gap: 12px;
+    row-gap: 10px;
+  }
+  .admin-header .admin-menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    margin-left: auto;
+    border: 1px solid #ddd;
+    padding-inline: 12px;
+  }
+  .admin-site {
+    display: flex;
+    flex: 0 0 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .admin-actions {
+    display: none;
+    width: 100%;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid #e1e4e9;
+    border-radius: 12px;
+    background: #f6f7f9;
+  }
+  .admin-actions[data-open="true"] {
+    display: grid;
+    gap: 4px;
+  }
+  .admin-actions button {
+    min-height: 44px;
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
+}
+
+#general:has([name="global_widget_button"]:not(:checked)) .global-widget-branding {
+  display: none;
+}
+.global-widget-branding > label {
+  display: block;
+  margin-top: 16px;
+  font-weight: 500;
+}
+
+
+#content:has(.report-learn-more) {
+  padding-top: 10px;
+}
+#content:has(.report-learn-more) p {
+  margin-top: 0;
+  line-height: 1.55;
+}
+.report-learn-more {
+  display: inline-flex;
+  gap: 7px;
+  margin-top: 14px;
+  color: #164fc9;
+  font-weight: 600;
+  text-decoration: none;
+}
+.report-learn-more:hover {
+  color: #0b347f;
+}
+
+.path-flow-scroll {
+  overflow: auto;
+  max-height: min(440px, 65vh);
+  margin-top: 16px;
+  border: 1px solid #e5e9f1;
+  border-radius: 12px;
+  background: #f8faff;
+}
+.path-flow-scroll svg {
+  display: block;
+  max-width: none;
+}
+.path-flow-scroll path {
+  fill: none;
+  opacity: .4;
+}
+.path-flow-scroll path.active {
+  opacity: .78;
+}
+.path-flow-scroll text {
+  fill: #23314a;
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: #f8faff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.path-flow-scroll .path-flow-step {
+  font-weight: 700;
+}
+.path-flow-detail {
+  min-height: 2.5em;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.appearance .preview[data-light="true"] img[src^="/"] {
+  filter: none;
+}
+#banner:has([name="banner_preferences_button"]:not(:checked)) .cookie-button-branding {
+  display: none;
+}
+.cookie-button-branding > label {
+  display: block;
+  margin-top: 16px;
+  font-weight: 500;
+}
+
+
+:where(html, .path-flow-scroll, .table-wrap, .workspace nav, .options, #content) {
+  scrollbar-width: thin;
+  scrollbar-color: #a2acba transparent;
+}
+@supports not (scrollbar-width: thin) {
+  :where(html, .path-flow-scroll, .table-wrap, .workspace nav, .options, #content)::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  :where(html, .path-flow-scroll, .table-wrap, .workspace nav, .options, #content)::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: #a2acba;
+    background-clip: padding-box;
+  }
+}
+@media (forced-colors: active) {
+  :where(html, .path-flow-scroll, .table-wrap, .workspace nav, .options, #content) {
+    scrollbar-color: auto;
   }
 }

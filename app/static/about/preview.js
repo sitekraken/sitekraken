@@ -2,6 +2,32 @@ import { sample, chart, world, bounceRate } from "../charts.js";
 const $ = (selector) => document.querySelector(selector);
 const jump = $(".jump");
 const anchors = Array.from(jump.querySelectorAll("a"));
+const widgetPages = $(".widget-pages");
+const widgetLinks = Array.from(widgetPages.querySelectorAll("a"));
+widgetPages.parentElement
+  .querySelectorAll(".widget-card")
+  .forEach((card, index) => {
+    card.style.setProperty("--widget-layer", index);
+  });
+let currentWidget = widgetPages.querySelector("[aria-current]");
+function highlightWidget() {
+  const activationLine = Math.max(
+    widgetPages.getBoundingClientRect().bottom + 46,
+    innerHeight * 0.25,
+  );
+  const active =
+    widgetLinks.findLast(
+      (link) => $(link.hash).getBoundingClientRect().top <= activationLine,
+    ) || widgetLinks[0];
+  if (active === currentWidget) return;
+  currentWidget?.removeAttribute("aria-current");
+  currentWidget = active;
+  active.setAttribute("aria-current", "location");
+}
+highlightWidget();
+window.addEventListener("scroll", highlightWidget, { passive: true });
+window.addEventListener("resize", highlightWidget);
+window.addEventListener("hashchange", highlightWidget);
 let current;
 function highlight() {
   const active =
@@ -31,7 +57,7 @@ if (
     }
   });
   for (const block of document.querySelectorAll(
-    "main section:not(.hero), .chapter, .providers",
+    "main section:not(.hero, .widget-card), .chapter, .providers",
   )) {
     if (block.getBoundingClientRect().top >= innerHeight) reveal.observe(block);
   }
@@ -82,10 +108,6 @@ for (const [code, path] of world) {
   shape.setAttribute("stroke", "#ddf7ed");
   $("#world").append(shape);
 }
-$("#cookie-example").onchange = (e) =>
-  ($("#cookie-state").textContent = e.target.checked
-    ? "A returning browser could be recognized after consent."
-    : "Cookie-free page views.");
 const ratings = document.querySelectorAll("#rating button");
 for (const button of ratings) {
   button.setAttribute("aria-pressed", "false");

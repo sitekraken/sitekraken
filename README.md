@@ -1,5 +1,12 @@
 # SiteKraken
 
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Self-host with Docker](https://img.shields.io/badge/self--host-Docker-2496ED?logo=docker&logoColor=white)](#choose-a-deployment)
+[![FastAPI backend](https://img.shields.io/badge/backend-FastAPI-009688?logo=fastapi&logoColor=white)](app/main.py)
+[![ClickHouse analytics](https://img.shields.io/badge/analytics-ClickHouse-FFCC01?logo=clickhouse&logoColor=black)](compose.yaml)
+[![React dashboard](https://img.shields.io/badge/dashboard-React-087EA4?logo=react&logoColor=white)](admin/)
+[![GitHub Pages deployment](https://github.com/sitekraken/sitekraken/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/sitekraken/sitekraken/actions/workflows/pages.yml)
+
 SiteKraken is an **open-source website experience platform** you run on your own server. Use privacy-first analytics to see where visitors get stuck, collect feedback to understand why, and offer accessibility controls that make your site easier to use.
 
 Cookies are off by default. You can also connect an AI assistant through MCP to ask questions about aggregate reports.
@@ -97,9 +104,11 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 ## Optional settings
 
 - **Privacy** lets you enable visitor recognition and journeys. The built-in banner controls only SiteKraken cookies. Page views can start before a choice. If you need consent before any tracking, have your consent manager load the script only after approval.
-- **Feedback and accessibility** let you add a feedback form and reading controls. Save changes, then reload the tracked page.
+- **Visitor tools** include feedback, accessibility, and cookie preferences. Group them under **Website tools** from Settings → General or keep their individual launchers.
+- **Alert banner** displays a full-width announcement with independently saved Info, Warning, and Alert styling.
+- **Journeys → Page flow** shows page transitions as a scrollable diagram when journeys are enabled.
 - **Settings → Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days. Change a member’s role before or after they join using the dropdown beside their email.
-- **MCP** lets a compatible AI assistant read aggregate reports. The shared token in `.env` can access every site with MCP enabled. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
+- **MCP** lets a compatible AI assistant read aggregate reports. Use a shared token or configure OAuth at the server level. Authorized credentials can read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
 
 See [tracking and privacy](docs/tracking.md) for more on cookies, clicks and single-page apps.
 

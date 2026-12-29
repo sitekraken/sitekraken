@@ -35,7 +35,7 @@ const base = origin + prefix;
       for (const url of ["/", "/docs/", "/demo/"]) {
         await p.goto(base + url);
         if (url === "/docs/") {
-          assert.equal(await p.locator("#glossary h3").count(), 24);
+          assert.equal(await p.locator("#glossary h3").count(), 25);
           const active = async (id) => {
             await p
               .locator('aside a[aria-current="location"][href="#' + id + '"]')
@@ -67,7 +67,19 @@ const base = origin + prefix;
         );
         assert.equal(await p.getByText(/^(sign in|register)$/i).count(), 0);
         if (url === "/") {
-          assert.equal(await p.locator("main section").count(), 18);
+          await p
+            .getByRole("heading", { name: "Post a sitewide alert" })
+            .waitFor();
+          const widgetNav = p.getByRole("navigation", {
+            name: "Widget previews",
+          });
+          for (const name of ["Analytics", "Cookie banner", "Website tools"]) {
+            const href = await widgetNav
+              .getByRole("link", { name, exact: true })
+              .getAttribute("href");
+            assert.equal(await p.locator(href + " + .widget-card").count(), 1);
+          }
+          assert.equal(await p.locator("#comparison").count(), 0);
           assert.equal(
             await p
               .locator("h1,h2")
@@ -106,8 +118,15 @@ const base = origin + prefix;
             "36.8%",
           );
           await p.waitForSelector("#world path");
-          await p.click("#cookie-example");
-          await p.getByText(/A returning browser could/).waitFor();
+          await p
+            .getByText("Cookie-free by default", { exact: true })
+            .waitFor();
+          assert.equal(
+            await p
+              .locator(".panel.mint a, .panel.mint button, .panel.mint input")
+              .count(),
+            0,
+          );
           await p.click("#rating button:last-child");
           assert.equal(await p.innerText('#rating [aria-pressed="true"]'), "5");
           await p.click("#rating button:first-child");
@@ -190,6 +209,10 @@ const base = origin + prefix;
             await p.click("#report-view + .picker");
             await p.getByRole("option", { name, exact: true }).click();
             await p.waitForSelector(selector);
+            if (name === "Journeys")
+              await p.waitForSelector(".path-flow-scroll svg path", {
+                state: "attached",
+              });
             assert.ok((await p.locator(selector).count()) >= min, name);
             assert.equal(
               await p.evaluate(() => document.documentElement.scrollWidth),

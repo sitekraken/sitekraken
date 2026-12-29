@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Dashboard, Info, Picker } from "./Reports.jsx";
 import { Settings } from "./Settings.jsx";
@@ -50,6 +50,8 @@ function Live({ site }) {
 }
 
 function App() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuToggle = useRef(null);
   const [policy, setPolicy] = useState(null);
   const [account, setAccount] = useState({});
   const [sites, setSites] = useState(null);
@@ -140,14 +142,61 @@ function App() {
   }
   return (
     <>
-      <header>
+      <header
+        className="admin-header"
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Escape" ||
+            !menuOpen ||
+            !menuToggle.current?.offsetWidth
+          )
+            return;
+          setMenuOpen(false);
+          menuToggle.current.focus();
+        }}
+      >
         <div className="wrap row">
-          <strong>
-            <img className="brand-mark" src="/logos/kraken-small.svg" alt="" />
-            SiteKraken
-          </strong>
+          <a
+            href={site ? "/?site=" + encodeURIComponent(site) : "/"}
+            aria-label="SiteKraken dashboard"
+          >
+            <strong>
+              <img
+                className="brand-mark"
+                src="/logos/kraken-small.svg"
+                alt=""
+              />
+              SiteKraken
+            </strong>
+          </a>
+          <button
+            type="button"
+            className="admin-menu-toggle"
+            ref={menuToggle}
+            aria-controls="admin-actions"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path
+                d={
+                  menuOpen ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"
+                }
+              />
+            </svg>
+            Menu
+          </button>
           {config && !creating && (
-            <>
+            <div className="admin-site">
               <span className="slash">/</span>
               <Picker id="sites" label="Website" value={site} onChange={select}>
                 {Object.entries(sites).map(([id, s]) => (
@@ -158,29 +207,43 @@ function App() {
                 {account.owner && <option value="new">+ Add website</option>}
               </Picker>
               <Live key={site} site={site} />
-            </>
+            </div>
           )}
-          <div className="spacer" />
-          {admin && !creating && (
-            <>
-              <button id="install" onClick={() => install(site)}>
-                <img src="/code-xml.svg" alt="" />
-                Install
-              </button>
-              {!settings && (
+          <div
+            id="admin-actions"
+            className="admin-actions"
+            data-open={menuOpen}
+          >
+            {admin && !creating && (
+              <>
                 <button
-                  id="settings"
-                  onClick={() => location.assign("/settings?site=" + site)}
+                  id="install"
+                  onClick={() => {
+                    if (menuOpen && menuToggle.current?.offsetWidth) {
+                      setMenuOpen(false);
+                      menuToggle.current.focus();
+                    }
+                    install(site);
+                  }}
                 >
-                  <img src="/settings-2.svg" alt="" />
-                  Settings
+                  <img src="/code-xml.svg" alt="" />
+                  Install
                 </button>
-              )}
-            </>
-          )}
-          <button className="black" id="auth" onClick={signOut}>
-            Sign out
-          </button>
+                {!settings && (
+                  <button
+                    id="settings"
+                    onClick={() => location.assign("/settings?site=" + site)}
+                  >
+                    <img src="/settings-2.svg" alt="" />
+                    Settings
+                  </button>
+                )}
+              </>
+            )}
+            <button className="black" id="auth" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
         </div>
       </header>
       {account.unclaimed && (

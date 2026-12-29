@@ -2,6 +2,7 @@ import { present } from "./modal.js";
 import { bannerCopy } from "./banner.js";
 const css = `
 :host{all:initial;position:relative;z-index:2147483646;font:15px/1.45 system-ui,sans-serif;color:#151a24}
+:host([data-sk-top-alert]){display:block;width:100%;grid-column:1/-1}
 *{box-sizing:border-box}
 button,textarea{font:inherit;color:inherit;border:1px solid #d7dde5;background:white;border-radius:12px;padding:11px;cursor:pointer}
 button{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:550}
@@ -9,9 +10,27 @@ button:hover{box-shadow:inset 0 0 0 2px currentColor}
 :focus-visible{outline:3px solid #2469f0;outline-offset:3px}
 svg,img{width:23px;height:23px;flex:none}
 nav,section,.tab,.guide{position:fixed}
+.tools-launcher{min-width:44px;min-height:44px;border-radius:24px;background:var(--accent);color:var(--ink);border:0;padding:8px 12px;max-width:calc(100vw - 36px);overflow-wrap:anywhere;box-shadow:0 4px 16px #12192729}
+.tools-launcher .default-toolbox{filter:var(--toolbox-filter,none)}
+.tools-launcher[hidden],.tools-panel[hidden]{display:none}
+.tools-panel{position:absolute;bottom:calc(100% + 8px);inset-inline-start:0;display:grid;gap:4px;width:max-content;max-width:calc(100vw - 36px);padding:6px;border:1px solid #d7dde5;border-radius:14px;background:white;box-shadow:0 6px 32px #12192729}
+nav[data-side=right] .tools-panel{inset-inline-start:auto;inset-inline-end:0}
+.tools-panel button{justify-content:flex-start;text-align:start;white-space:normal;overflow-wrap:anywhere;min-height:44px;border:0;padding:8px 12px;border-radius:8px;box-shadow:none}
+.tools-panel button:hover{background:#f0f3f9;box-shadow:none}
 nav{bottom:18px;display:flex;gap:10px;align-items:center}
 .trigger,.primary,header{background:var(--accent);color:var(--ink);border:0}
 .trigger,section,dialog{box-shadow:0 6px 32px #12192729}
+.site-alert{position:fixed;inset-inline:0;z-index:2;background:var(--accent);color:var(--ink);box-shadow:0 3px 16px #12192729;max-height:25dvh;overflow:auto;overscroll-behavior:contain}
+.site-alert[data-side=top]{position:relative;width:100%;padding-top:env(safe-area-inset-top);box-shadow:0 0 0 100vmax var(--accent);clip-path:inset(0 -100vmax)}
+.site-alert[data-side=bottom]{bottom:var(--cookie-banner-height,0px);padding-bottom:env(safe-area-inset-bottom)}
+.site-alert-content{display:flex;align-items:flex-start;justify-content:flex-start;gap:10px;padding:12px max(4vw,16px);white-space:pre-line;text-align:left}
+.site-alert img{object-fit:contain}
+.cookie-settings{order:1;min-width:44px;min-height:44px;background:var(--accent);color:var(--ink);border-radius:24px;box-shadow:0 4px 16px #12192729;font-size:13px;padding:8px 14px}
+.cookie-settings[hidden]{display:none}
+.cookie-settings img{width:20px;height:20px}
+.cookie-settings.icon-only{padding:0;width:44px}
+.tools-panel .cookie-settings{background:white;color:#151a24;width:auto;padding:8px 12px}
+.themed-icon{filter:var(--widget-icon-filter,none)}
 .access{border-radius:50%;height:58px;width:58px;border:2px solid white}
 .access :is(svg,img){width:34px;height:34px}
 .tab{top:50%;transform:translateY(-50%);writing-mode:vertical-rl;max-height:65vh;padding:18px 11px;letter-spacing:.35px}
@@ -28,22 +47,31 @@ section label{display:block;margin-top:8px}
 section input{accent-color:#111}
 section .row{flex:none;max-width:100%;margin:0;flex-wrap:wrap}
 section button{min-width:100px;max-width:100%;overflow-wrap:anywhere}
+dialog{--widget-surface:#fff;background:var(--accent);isolation:isolate}
 dialog[open]{display:flex;flex-direction:column;overflow:hidden}
-dialog main,dialog form{min-height:0;overflow:auto;overscroll-behavior:contain}
-dialog header,dialog footer{flex:none}
+dialog :is(main,form){min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--widget-surface);scrollbar-color:#a2acba transparent;scrollbar-width:thin}
+nav,section,.site-alert{scrollbar-color:#a2acba transparent;scrollbar-width:thin}
+@supports not (scrollbar-width:thin){
+  dialog :is(main,form)::-webkit-scrollbar,section::-webkit-scrollbar,.site-alert::-webkit-scrollbar{width:8px;height:8px}
+  dialog :is(main,form)::-webkit-scrollbar-thumb,section::-webkit-scrollbar-thumb,.site-alert::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:999px;background:#a2acba;background-clip:padding-box}
+}
+@media(forced-colors:active){dialog :is(main,form),nav,section,.site-alert{scrollbar-color:auto}}
+dialog :is(header,footer){flex:none}
 dialog header h2{max-height:25dvh;overflow:auto}
 @media(max-width:540px){section:not([hidden]){gap:8px}section .row{width:100%}section button{flex:1}}
 dialog::backdrop{background:#0c14205c;backdrop-filter:blur(3px)}
 @media(min-width:481px){dialog.drawer[data-side=left]{margin:auto auto auto 14px}}
-dialog.drawer{margin:auto 14px auto auto;background:#f4f6fa;border-radius:20px}
+dialog.drawer{--widget-surface:#f4f6fa;margin:auto 14px auto auto}
 header,footer,.row{display:flex;gap:10px;align-items:center}
-header,footer{position:sticky;z-index:1;padding:16px 20px}
-header{top:0}footer{bottom:0;background:white;border-top:1px solid #ddd}
+header{padding:10px 14px 10px 20px}
+footer{padding:12px 20px;background:var(--widget-surface);border-top:1px solid #dce2ec}
 h2,h3,p{margin:0;overflow-wrap:anywhere}
 h2{font-size:20px;letter-spacing:-.5px;line-height:1.3;flex:1}
 h3{font-size:15px;margin:18px 0 10px}
 h3:first-child{margin-top:0}
-.close{margin-left:auto;background:transparent;border:none;padding:8px}
+.close{flex:none;margin-left:auto;background:transparent;border:0;border-radius:10px;width:44px;height:44px;padding:0}
+.close:hover{background:color-mix(in srgb,currentColor 12%,transparent);box-shadow:none}
+.close:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
 main{padding:18px 20px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tile{flex-direction:column;position:relative;font-size:13px;line-height:1.25;min-height:92px;padding:10px 4px}
@@ -60,7 +88,7 @@ form .primary{width:100%;margin:14px 0}
 form small{display:block;text-align:center}
 [role=alert]{color:#a21822}
 .guide{left:0;right:0;height:4px;background:#ffb900;pointer-events:none;top:50%;box-shadow:0 0 1px #222}
-@media(max-width:480px){dialog.drawer{margin:auto}main{padding:14px}.grid{gap:6px}.tile{font-size:12px}.row{gap:5px}}
+@media(max-width:480px){dialog.drawer{margin:auto}header{padding-inline:14px 10px}footer,main{padding:14px}.grid{gap:6px}.tile{font-size:12px}.row{gap:5px}}
 `;
 function add(parent, tag, text, cls) {
   const el = document.createElement(tag);
@@ -111,16 +139,71 @@ export function mount({
   const nav = add(root, "nav");
   const side = config.accessibility_side === "right" ? "right" : "left";
   nav.style[side] = "18px";
+  const grouped = config.global_widget_button;
+  nav.dataset.side = side;
+  const toolsPanel = grouped ? add(nav, "div", "", "tools-panel") : null;
+  const launcher = grouped
+    ? button(nav, "", toggleTools, "tools-launcher")
+    : null;
+  if (launcher) {
+    const label = config.global_widget_label?.trim();
+    launcher.setAttribute("aria-label", label || "Website tools");
+    theme(launcher, config.global_widget_color || "#182641");
+    if (launcher.style.getPropertyValue("--ink") === "white")
+      launcher.style.setProperty("--toolbox-filter", "invert(1)");
+    const image = add(launcher, "img");
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    function showToolbox() {
+      image.onerror = () => {
+        image.remove();
+        if (!label) add(launcher, "span", "Website tools");
+      };
+      image.className = "default-toolbox";
+      image.src = new URL("/toolbox.svg", url);
+    }
+    if (config.global_widget_icon) {
+      image.onerror = showToolbox;
+      image.src = new URL("/icons/" + id + "/global_widget.png", url);
+    } else {
+      showToolbox();
+    }
+    if (label) add(launcher, "span", label);
+    nav.append(toolsPanel);
+    launcher.hidden = true;
+    toolsPanel.hidden = true;
+    toolsPanel.id = "sk-website-tools";
+    launcher.setAttribute("aria-controls", toolsPanel.id);
+    launcher.setAttribute("aria-expanded", "false");
+    nav.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || toolsPanel.hidden) return;
+      setToolsOpen(false);
+      launcher.focus({ preventScroll: true });
+    });
+  }
+  function toggleTools() {
+    setToolsOpen(toolsPanel.hidden);
+  }
+  function setToolsOpen(open) {
+    if (!launcher) return;
+    toolsPanel.hidden = !open;
+    launcher.setAttribute("aria-expanded", String(open));
+  }
+  function syncLauncher() {
+    if (!launcher) return;
+    launcher.hidden = !toolsPanel.querySelector("button:not([hidden])");
+    if (launcher.hidden) setToolsOpen(false);
+  }
   function trigger(type, label, cls, symbol) {
     const b = button(
-      type === "feedback" ? root : nav,
+      toolsPanel || (type === "feedback" ? root : nav),
       "",
       null,
-      "trigger " + cls,
+      grouped ? "" : "trigger " + cls,
     );
     b.setAttribute("aria-label", label);
     b.setAttribute("aria-haspopup", "dialog");
-    theme(b, config[type + "_color"]);
+    if (!grouped) theme(b, config[type + "_color"]);
     const draw = (el) => {
       if (!config[type + "_icon"]) return icon(el, symbol);
       const img = add(el, "img");
@@ -133,7 +216,7 @@ export function mount({
       img.src = new URL("/icons/" + id + "/" + type + ".png", url);
     };
     draw(b);
-    if (type === "feedback") add(b, "span", label);
+    if (grouped || type === "feedback") add(b, "span", label);
     const dialog = add(root, "dialog");
     theme(dialog, config[type + "_color"]);
     const head = add(dialog, "header");
@@ -162,21 +245,113 @@ export function mount({
         "main:not([hidden]),form:not([hidden])",
       );
       if (body) body.scrollTop = 0;
+      setToolsOpen(false);
       present(dialog);
       usage(metric, "Opened");
     };
     dialog.addEventListener("close", () => usage(metric, "Closed"));
-    dialog.onclose = () => b.focus({ preventScroll: true });
+    dialog.onclose = () => (launcher || b).focus({ preventScroll: true });
     return { dialog, title };
   }
+  function addWidgetIcon(parent, key, defaultFile, invert) {
+    const image = add(parent, "img");
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    function showDefault() {
+      image.onerror = () => image.remove();
+      image.className = "themed-icon";
+      if (invert) image.style.setProperty("--widget-icon-filter", "invert(1)");
+      image.src = new URL(defaultFile, url);
+    }
+    if (config[key + "_icon"]) {
+      image.onerror = showDefault;
+      image.src = new URL("/icons/" + id + "/" + key + ".png", url);
+    } else {
+      showDefault();
+    }
+  }
+
+  const alert =
+    config.alert && config.alert_text
+      ? add(root, "aside", "", "site-alert")
+      : null;
+  if (alert) {
+    alert.dataset.side = config.alert_side === "bottom" ? "bottom" : "top";
+    if (alert.dataset.side === "top") {
+      host.dataset.skTopAlert = "";
+      document.body.prepend(host);
+    }
+    alert.setAttribute("aria-label", "Announcement");
+    const type = {
+      info: { key: "alert_info", icon: "/alert-info.svg", color: "#164780" },
+      warning: {
+        key: "alert_warning",
+        icon: "/alert-warning.svg",
+        color: "#804509",
+      },
+    }[config.alert_type] || {
+      key: "alert",
+      icon: "/alert-icon.svg",
+      color: "#182641",
+    };
+    theme(alert, config[type.key + "_color"] || type.color);
+    const content = add(alert, "div", "", "site-alert-content");
+    addWidgetIcon(
+      content,
+      type.key,
+      type.icon,
+      alert.style.getPropertyValue("--ink") === "white",
+    );
+    add(content, "p", config.alert_text);
+  }
+  let cookiePanel;
   const cookies = config.cookies && config.banner && !privateMode;
   if (cookies) {
     const panel = add(root, "section");
+    cookiePanel = panel;
     const text = add(panel, "div");
     const copy = bannerCopy(config);
-    add(text, "h2", copy.banner_title);
+    const heading = add(text, "h2", copy.banner_title);
+    heading.id = "sk-cookie-title";
+    heading.tabIndex = -1;
+    panel.id = "sk-cookie-banner";
+    panel.setAttribute("aria-labelledby", heading.id);
     add(text, "p", copy.banner_message);
     const row = add(panel, "div", "", "row");
+    const preferencesLabel = config.banner_preferences_label?.trim();
+    const preferences = config.banner_preferences_button
+      ? button(
+          toolsPanel || nav,
+          "",
+          openPreferences,
+          preferencesLabel ? "cookie-settings" : "cookie-settings icon-only",
+        )
+      : null;
+    if (preferences) {
+      preferences.setAttribute("aria-controls", panel.id);
+      preferences.setAttribute(
+        "aria-label",
+        preferencesLabel || "Cookie settings",
+      );
+      if (!grouped)
+        theme(preferences, config.banner_preferences_color || "#ffffff");
+      addWidgetIcon(
+        preferences,
+        "banner_preferences",
+        "/cookie-icon.svg",
+        !grouped && preferences.style.getPropertyValue("--ink") === "white",
+      );
+      if (preferencesLabel) add(preferences, "span", preferencesLabel);
+    }
+    let openedFromButton = false;
+    function openPreferences(event) {
+      openedFromButton = event?.currentTarget === preferences;
+      panel.hidden = false;
+      if (preferences) preferences.hidden = true;
+      setToolsOpen(false);
+      syncLauncher();
+      heading.focus({ preventScroll: true });
+    }
     function choose(allow) {
       try {
         set("choice", allow ? "yes" : "no");
@@ -184,22 +359,45 @@ export function mount({
         else set("id", "");
       } catch {}
       panel.hidden = true;
+      if (preferences) {
+        preferences.hidden = false;
+        syncLauncher();
+        if (openedFromButton)
+          (launcher || preferences).focus({ preventScroll: true });
+      }
+      openedFromButton = false;
       usage("consent", allow ? "Allowed" : "Declined");
       updateJourney?.();
     }
     button(row, copy.banner_decline, () => choose(false));
     button(row, copy.banner_allow, () => choose(true));
-    window.addEventListener("sitekraken:consent", () => {
-      panel.hidden = false;
-    });
-    try {
-      panel.hidden = !!read("choice");
-    } catch {
-      panel.hidden = true;
+    window.addEventListener("sitekraken:consent", openPreferences);
+    panel.hidden = hasSavedChoice();
+    if (preferences) preferences.hidden = !panel.hidden;
+    function hasSavedChoice() {
+      try {
+        const choice = read("choice");
+        return choice === "yes" || choice === "no";
+      } catch {
+        return false;
+      }
     }
-    new ResizeObserver(() => {
-      nav.style.bottom = panel.offsetHeight + 16 + "px";
-    }).observe(panel);
+  }
+  const bottomAlert = alert?.dataset.side === "bottom" ? alert : null;
+  if (cookiePanel || bottomAlert) {
+    const observer = new ResizeObserver(() => {
+      const cookieHeight = cookiePanel?.offsetHeight ?? 0;
+      bottomAlert?.style.setProperty(
+        "--cookie-banner-height",
+        cookieHeight + "px",
+      );
+      const occupied = cookieHeight + (bottomAlert?.offsetHeight ?? 0);
+      nav.style.bottom = occupied
+        ? occupied + 16 + "px"
+        : "calc(16px + env(safe-area-inset-bottom))";
+    });
+    if (cookiePanel) observer.observe(cookiePanel);
+    if (bottomAlert) observer.observe(bottomAlert);
   }
   if (config.accessibility) {
     const { dialog } = trigger(
@@ -221,6 +419,7 @@ export function mount({
     title.textContent = config.prompt;
     feedback(dialog, config, post, (label) => usage("feedback_widget", label));
   }
+  syncLauncher();
 }
 function feedback(dialog, config, post, track) {
   const { brand, rating_scale: scale = 5 } = config;

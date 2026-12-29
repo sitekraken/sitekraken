@@ -14,6 +14,14 @@
           ><img src="/logos/kraken-small.svg" width="35" alt="" />SiteKraken</a
         ><a href="/docs/">Docs</a
         ><a class="primary" href="/demo/">Live demo ↗</a>
+        <a
+          class="nav-repo"
+          href="https://github.com/sitekraken/sitekraken"
+          aria-label="View SiteKraken on GitHub"
+          title="View repository on GitHub"
+        >
+          <img src="/logos/github.svg" alt="" width="20" height="20" />
+        </a>
       </nav>
     </header>
     <main class="guide">
@@ -35,13 +43,22 @@
           <a href="/demo/">sample dashboard</a> without an account.
         </p>
         <p>
-          From a fresh copy of the project, with Docker Compose and OpenSSL
-          installed, run these commands. Skip setup if you already have an .env
-          file.
+          View the source and installation instructions in the
+          <a href="https://github.com/sitekraken/sitekraken"
+            >SiteKraken GitHub repository</a
+          >.
+        </p>
+        <p>
+          Install Git, Docker with the Compose plugin, and OpenSSL. Run the
+          commands below for a fresh install. If you already downloaded
+          SiteKraken, start in that folder. Skip <code>sh setup.sh</code> if you
+          already have a <code>.env</code> file.
         </p>
         <pre>
+git clone https://github.com/sitekraken/sitekraken.git
+cd sitekraken
 sh setup.sh
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps</pre>
         <p>
           Open <code>http://127.0.0.1:8140</code> on the Docker host. The first
@@ -49,6 +66,11 @@ docker compose ps</pre>
           <code>REGISTRATION_KEY</code> from .env with an email and a password
           of at least 12 characters. The <b>Add website</b> wizard opens
           automatically.
+        </p>
+        <p>
+          On phones, open <b>Menu</b> for Install, Settings, and Sign out.
+          Select the SiteKraken logo while signed in to return to the dashboard
+          for your current website.
         </p>
         <h2 id="install">Install the tracker</h2>
         <ol>
@@ -100,7 +122,12 @@ docker compose ps</pre>
           Browsers blocking session storage are excluded.
         </p>
         <p>
-          To reopen the built-in banner from a privacy link, run this after the
+          Enable <b>Show Cookie settings button</b> under
+          <b>Settings → Cookie banner</b>
+          to let visitors reopen the banner after they accept or decline. The
+          button displays only a cookie icon by default. You can upload a custom
+          icon, add a visible label, or change the standalone button’s color. To
+          reopen the built-in banner from a privacy link, run this after the
           tracker loads.
         </p>
         <pre>window.dispatchEvent(new Event("sitekraken:consent"))</pre>
@@ -134,6 +161,29 @@ docker compose ps</pre>
           scale. Turn off <b>Show numeric rating</b> for text-only feedback.
           Reload the tracked page to see changes.
         </p>
+        <h3 id="website-tools">Website tools button</h3>
+        <p>
+          In <b>Settings → General</b>, enable
+          <b>Group widgets under one Website tools button</b> to put enabled
+          Feedback, Accessibility, and Cookie settings controls in one menu. The
+          default button shows a toolbox icon. Add a label, choose a color, or
+          upload a custom icon in the same section.
+        </p>
+        <p>
+          The button follows the accessibility button’s side setting. Cookie
+          settings appears after a visitor accepts or declines and requires
+          <b>Show Cookie settings button</b> to be enabled. The initial cookie
+          banner still appears on its own.
+        </p>
+        <h3 id="alert-banner">Alert banner</h3>
+        <p>
+          Use <b>Settings → Alert banner</b> to post a full-width announcement
+          at the top or bottom of your site. Choose Info, Warning, or Alert,
+          enter a message, and set the position. Each type saves its own
+          background color and icon. Use its default icon or upload your own.
+          Text is left-aligned. Top banners push page content down, and bottom
+          banners sit above the cookie banner while it’s open.
+        </p>
         <h2 id="team">Team and MCP</h2>
         <p>
           Only the owner can add websites. After initial setup, new accounts
@@ -146,49 +196,90 @@ docker compose ps</pre>
           Admins can change site settings and invite others. Viewers can read
           reports. Links work once and expire after seven days. Use the role
           picker beside a member or pending invitation to switch between Admin
-          and Viewer. Changes save immediately. The original invitation link
-          and expiry date stay the same.
+          and Viewer. Changes save immediately. The original invitation link and
+          expiry date stay the same.
         </p>
         <p>
-          Enable MCP only for sites you want to share with all holders of the
-          installation token. Configure Streamable HTTP at
-          <code>/bridge/mcp</code> on your server with
-          <code>Authorization: Bearer &lt;MCP_TOKEN&gt;</code> from .env. Keep
-          it private. The tools expose aggregate reports and site names.
+          Enable MCP only for sites you want to share with authorized MCP
+          clients. Configure Streamable HTTP at
+          <code>/bridge/mcp</code> on your server. In shared token mode, send
+          <code>Authorization: Bearer &lt;MCP_TOKEN&gt;</code>. The tools expose
+          aggregate reports and site names.
+        </p>
+        <h3 id="mcp-oauth">Configure OAuth for MCP</h3>
+        <p>
+          Set these variables in your Compose <code>.env</code> or on your
+          standalone service in Render. Redeploy, then check the active
+          authentication mode under <b>Settings → MCP connection</b>.
+          Configuring an issuer switches the gateway to OAuth.
+        </p>
+        <ul>
+          <li>
+            <code>MCP_OAUTH_ISSUER</code> is your provider’s HTTPS issuer URL.
+          </li>
+          <li>
+            <code>MCP_OAUTH_RESOURCE</code> is your public HTTPS MCP URL ending
+            in <code>/bridge/mcp</code>. The provider must issue access tokens
+            with this exact resource in the audience.
+          </li>
+          <li>
+            <code>MCP_OAUTH_INTROSPECTION_URL</code> is the provider’s HTTPS
+            token introspection endpoint.
+          </li>
+          <li>
+            <code>MCP_OAUTH_CLIENT_ID</code> and
+            <code>MCP_OAUTH_CLIENT_SECRET</code> identify the confidential
+            client authorized to introspect tokens. Keep these credentials on
+            the server.
+          </li>
+          <li>
+            <code>MCP_OAUTH_SCOPE</code> defaults to
+            <code>analytics:read</code>. Grant this scope only to identities
+            that should be able to read every MCP-enabled site.
+          </li>
+        </ul>
+        <p>
+          Your provider and MCP client must support OAuth discovery and resource
+          audiences. Register the MCP client with your provider if it requires
+          pre-registration. The provider must support token introspection using
+          HTTP Basic client authentication and return the token’s audience and
+          scope.
         </p>
         <h2 id="ai-setup">Connect an AI assistant</h2>
         <p>
-          Use an MCP client that supports Streamable HTTP and a bearer token.
-          You ask questions inside your assistant. SiteKraken does not need your
-          AI provider’s API key.
+          Use an MCP client that supports Streamable HTTP and your server’s
+          authentication mode. You ask questions inside your assistant.
+          SiteKraken does not need your AI provider’s API key.
         </p>
+        <p>
+          As a site admin, open <b>Settings → MCP connection</b>, enable
+          read-only access, and save. The connection panel shows the endpoint
+          and authentication mode. Credentials authorized for that endpoint can
+          read aggregate reports for every MCP-enabled site.
+        </p>
+        <h3>Connect with OAuth</h3>
+        <p>
+          After the operator <a href="#mcp-oauth">configures OAuth</a>, add the
+          HTTPS endpoint shown in Settings to your MCP client and follow its
+          provider sign-in prompt. If your provider requires client
+          registration, configure the MCP client using the provider’s
+          instructions.
+        </p>
+        <h3>Connect with a shared token</h3>
         <ol>
           <li>
-            As a site admin, open <b>Settings → MCP connection</b>, enable
-            read-only access and save. The installation token can read every
-            enabled site. Only give it to trusted operators.
+            Store <code>MCP_TOKEN</code> in your client’s secret store or a
+            protected environment variable called
+            <code>SITEKRAKEN_MCP_TOKEN</code>.
           </li>
           <li>
-            On the client machine, store the server’s
-            <code>MCP_TOKEN</code> value in the assistant’s secret store or a
-            protected environment variable named
-            <code>SITEKRAKEN_MCP_TOKEN</code>. Keep it out of chat and source
-            control.
+            Add a server named <code>sitekraken</code>. Use
+            <code>http://127.0.0.1:8140/bridge/mcp</code> on the Docker host.
+            Remote clients need an HTTPS endpoint they can reach.
           </li>
-          <li>
-            Add a server named <code>sitekraken</code>. For a client on the
-            Docker host, use <code>http://127.0.0.1:8140/bridge/mcp</code>. For
-            a remote client, use a protected HTTPS endpoint it can reach. A
-            hosted assistant cannot reach your computer through its own
-            localhost.
-          </li>
-          <li>
-            Set bearer authentication using that secret. If your client only
-            accepts OAuth, this token setup won’t work directly. Review your
-            provider’s data handling before sharing results.
-          </li>
+          <li>Configure bearer authentication using the stored secret.</li>
         </ol>
-        <h3>Example for Codex</h3>
+        <h3>Shared token example for Codex</h3>
         <p>
           Set the environment variable before launching the client and add this
           entry to your user configuration in <code>~/.codex/config.toml</code>.
@@ -236,8 +327,14 @@ docker compose up -d --build</pre>
           Overview, Feedback, Consent, Accessibility, Journeys and Traffic
           history. Select 7, 30 or 90 days for detailed reports. Reports use UTC
           and include today. Click the information icon beside a report for its
-          definition. Some reports appear only when the relevant module has
-          data.
+          definition and select <b>Learn more</b> to open the relevant entry
+          below. Some reports appear only when the relevant module has data.
+        </p>
+        <p>
+          In <b>Journeys → Page flow</b>, scroll across longer journeys and down
+          to see more branches. Select or focus a band to see its page paths and
+          transition count. The chart uses the most recent 5,000 recorded page
+          steps in the selected period.
         </p>
         <p>
           Traffic history retains only daily page-view counts by website for 24
@@ -390,7 +487,9 @@ docker compose up -d --build</pre>
             Optional MCP runs privately from the same image using the mcp
             command in compose.yaml. Set API_HOST, MCP_TOKEN and
             MCP_BACKEND_SECRET. Route trusted clients through a protected
-            gateway that rewrites /bridge/mcp to /mcp.
+            gateway that rewrites /bridge/mcp to /mcp. For OAuth, also forward
+            /.well-known/oauth-protected-resource/bridge/mcp to the MCP service
+            without rewriting its path.
           </li>
         </ol>
         <h3>Public tracking paths</h3>
@@ -408,6 +507,11 @@ docker compose up -d --build</pre>
 /modal.js
 /journeys.js
 /collect/*
+/alert-icon.svg
+/alert-info.svg
+/alert-warning.svg
+/cookie-icon.svg
+/toolbox.svg
 /icons/*</pre>
         <h2 id="help">Troubleshooting</h2>
         <p>

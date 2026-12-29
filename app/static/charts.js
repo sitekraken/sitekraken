@@ -79,13 +79,11 @@ export function demoData(n, history) {
   const originalViews = data.total[0].views;
   data.cookies = true;
   if (history) {
-    data.series = history
-      .slice(-n)
-      .map(({ day, views }, i) => ({
-        day,
-        views,
-        visitors: Math.round(views * (0.58 + 0.05 * Math.cos(i))),
-      }));
+    data.series = history.slice(-n).map(({ day, views }, i) => ({
+      day,
+      views,
+      visitors: Math.round(views * (0.58 + 0.05 * Math.cos(i))),
+    }));
     data.total[0].views = data.series.reduce((sum, d) => sum + d.views, 0);
     data.total[0].visitors = Math.round(data.total[0].views * 0.44);
     data.bounce_days = data.series.map(({ day, views }, i) => ({
@@ -242,6 +240,28 @@ export function demoData(n, history) {
       ];
     }),
   );
+  const routes = [
+    [["/", "/pricing", "/trial", "/docs/setup", "/support"], 26],
+    [["/", "/features", "/integrations", "/security"], 19],
+    [["/", "/pricing", "/contact"], 13],
+    [["/docs", "/docs/setup", "/support"], 12],
+    [["/blog", "/features", "/pricing", "/trial"], 8],
+    [["/docs", "/integrations", "/security"], 5],
+  ];
+  const linksByStep = new Map();
+  for (const [route, weight] of routes) {
+    route.slice(1).forEach((target, step) => {
+      const source = route[step];
+      const key = JSON.stringify([step, source, target]);
+      const link = linksByStep.get(key) || { step, source, target, count: 0 };
+      link.count += count(weight);
+      linksByStep.set(key, link);
+    });
+  }
+  data.path_flow = {
+    journeys: routes.reduce((sum, [, weight]) => sum + count(weight), 0),
+    links: [...linksByStep.values()],
+  };
   data.feedback = [
     [
       "/pricing",

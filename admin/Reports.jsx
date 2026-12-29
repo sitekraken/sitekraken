@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 const asset = (path) => new URL(path, import.meta.url).href;
+import { PathFlow } from "./PathFlow.jsx";
 import { modal } from "./dialogs.js";
 import { addReportInfo } from "../app/static/help.js";
 import { reports, anchor } from "../app/static/reports.js";
@@ -46,7 +47,7 @@ export function Info({ title }) {
       onClick={() =>
         modal(
           title,
-          `<p>${reports[title]}</p><a href="${asset("docs/")}#${anchor(title)}">Report reference →</a>`,
+          `<p>${reports[title]}</p><a class="report-learn-more" href="${asset("docs/")}#${anchor(title)}">Learn more <span aria-hidden="true">→</span></a>`,
         )
       }
     >
@@ -202,7 +203,12 @@ function Content({ view, data, days, config }) {
   if (view === "overview") return <Charts data={data} days={days} />;
   if (view === "journeys")
     return data.journeys ? (
-      <Charts paths data={data} days={days} />
+      <>
+        <Card title="Page flow">
+          <PathFlow key={days} flow={data.path_flow} />
+        </Card>
+        <Charts paths data={data} days={days} />
+      </>
     ) : (
       <article className="wide">
         <p>
