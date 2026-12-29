@@ -57,6 +57,19 @@ async def migrate():
                    WHERE owner IS NULL AND a.email=$1""",
                 email,
             )
+        if not await db.fetchval("SELECT 1 FROM migrations WHERE id='alert-colors-v2'"):
+            for field, old, new in (
+                ("alert_info_color", "#164780", "#182641"),
+                ("alert_color", "#182641", "#a12626"),
+            ):
+                await db.execute(
+                    """UPDATE sites SET config=jsonb_set(config,ARRAY[$1::text],to_jsonb($3::text))
+                       WHERE lower(config->>$1::text)=$2""",
+                    field,
+                    old,
+                    new,
+                )
+            await db.execute("INSERT INTO migrations VALUES('alert-colors-v2')")
         await sql("""CREATE TABLE IF NOT EXISTS events (
             site String, ts DateTime('UTC'), kind LowCardinality(String),
             path String, ref String, device LowCardinality(String),

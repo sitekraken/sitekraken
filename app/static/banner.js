@@ -1,3 +1,9 @@
+export const alertColors = {
+  alert_info: "#182641",
+  alert_warning: "#804509",
+  alert: "#a12626",
+};
+
 export function bannerCopy(config = {}) {
   const defaults = {
     banner_title: config.cookies

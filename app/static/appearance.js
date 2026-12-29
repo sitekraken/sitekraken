@@ -1,4 +1,5 @@
 import { fieldError } from "./forms.js";
+import { alertColors } from "./banner.js";
 export async function imagePNG(file, crop = false) {
   if (
     file.size > 2097152 ||
@@ -9,7 +10,8 @@ export async function imagePNG(file, crop = false) {
   try {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 96;
-    const scale = 96 / (crop ? Math.min : Math.max)(bitmap.width, bitmap.height);
+    const scale =
+      96 / (crop ? Math.min : Math.max)(bitmap.width, bitmap.height);
     const width = bitmap.width * scale;
     const height = bitmap.height * scale;
     canvas
@@ -34,8 +36,7 @@ export function appearance(site, type) {
     }[type] || type;
   const fallback = {
     banner_preferences: "#ffffff",
-    alert_info: "#164780",
-    alert_warning: "#804509",
+    ...alertColors,
   };
   const color = site[type + "_color"] || fallback[type] || "#182641";
   return `<fieldset class="appearance" data-widget="${type}">

@@ -53,6 +53,10 @@ async function run(browser, mode) {
           accessibility: true,
           label: "Feedback",
           prompt: "Share feedback",
+          brand: "Widget Lab",
+          brand_url: "https://example.org/feedback",
+          accessibility_brand: "Widget Lab",
+          accessibility_brand_url: "https://example.org/accessibility",
           side: "right",
           accessibility_color: "#182641",
           feedback_color: "#182641",
@@ -198,11 +202,41 @@ async function run(browser, mode) {
       assert.equal(edges.shellColor, edges.headerColor);
       assert.ok(edges.radius > 0);
       assert.ok(edges.focusInset < 0);
+      const brand = dialog
+        .locator("footer")
+        .getByRole("link", { name: "Widget Lab" });
+      assert.equal(
+        await brand.getAttribute("href"),
+        "https://example.org/" + name.toLowerCase(),
+      );
+      assert.equal(await brand.getAttribute("rel"), "noopener noreferrer");
       if (name === "Feedback") {
+        const viewport = page.viewportSize();
+        await page.setViewportSize({ width: 390, height: 330 });
+        assert.ok(
+          await dialog.evaluate((el) => {
+            const body = el.querySelector("main");
+            const header = el.querySelector("header");
+            const footer = el.querySelector("footer");
+            const headerTop = header.getBoundingClientRect().top;
+            const footerTop = footer.getBoundingClientRect().top;
+            body.scrollTop = body.scrollHeight;
+            return (
+              body.scrollTop > 0 &&
+              el.scrollTop === 0 &&
+              headerTop === header.getBoundingClientRect().top &&
+              footerTop === footer.getBoundingClientRect().top
+            );
+          }),
+        );
+        await page.setViewportSize(viewport);
         await dialog
           .getByRole("textbox", { name: "Your feedback" })
           .fill("Useful page");
-        await dialog.getByRole("button", { name: "Send feedback" }).click();
+        await dialog
+          .locator("footer")
+          .getByRole("button", { name: "Send feedback" })
+          .click();
         await dialog.getByText("Thank you for your feedback!").waitFor();
         assert.deepEqual(collected, [
           {

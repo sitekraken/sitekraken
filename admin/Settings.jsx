@@ -245,6 +245,21 @@ export function Settings({ id, config: initial = defaults, onSave }) {
       />
     </label>
   );
+  const brandFields = (name, label) => (
+    <>
+      {field(name, label, 50)}
+      <label>
+        Brand URL · optional
+        <input
+          name={name + "_url"}
+          type="url"
+          maxLength={2048}
+          defaultValue={config[name + "_url"] ?? ""}
+          placeholder="https://example.com"
+        />
+      </label>
+    </>
+  );
   const side = (name, prefix, fallback) => (
     <label>
       {prefix ? "Button position" : "Screen edge"}
@@ -384,10 +399,9 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 Reports show totals without storing visitor IDs.
               </p>
               {side("accessibility_side", "Bottom ", "left")}
-              {field(
+              {brandFields(
                 "accessibility_brand",
                 "Accessibility brand · blank to hide",
-                50,
               )}
               <div
                 dangerouslySetInnerHTML={{
@@ -400,7 +414,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
               {toggle("feedback", "Show feedback widget")}
               {field("label", "Button label", 32)}
               {field("prompt", "Question", 120)}
-              {field("brand", "Brand · blank to hide", 50)}
+              {brandFields("brand", "Brand · blank to hide")}
               {toggle("rating_enabled", "Show numeric rating")}
               <div className="rating-options">
                 <label>

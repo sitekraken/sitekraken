@@ -52,13 +52,13 @@ class Site(BaseModel):
     accessibility: bool = False
     alert: bool = False
     alert_type: Literal["info", "warning", "alert"] = "alert"
-    alert_info_color: str = Field(default="#164780", pattern=r"^#[0-9a-fA-F]{6}$")
+    alert_info_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
     alert_info_icon: str = Field(default="", max_length=65536)
     alert_warning_color: str = Field(default="#804509", pattern=r"^#[0-9a-fA-F]{6}$")
     alert_warning_icon: str = Field(default="", max_length=65536)
     alert_side: Literal["top", "bottom"] = "top"
     alert_text: str = Field(default="", max_length=500, validate_default=True)
-    alert_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
+    alert_color: str = Field(default="#a12626", pattern=r"^#[0-9a-fA-F]{6}$")
     alert_icon: str = Field(default="", max_length=65536)
     feedback: bool = False
     rating_enabled: bool = True
@@ -70,11 +70,13 @@ class Site(BaseModel):
         default="How was your experience?", min_length=1, max_length=120
     )
     brand: str = Field(default="SiteKraken", max_length=50)
+    brand_url: str = Field(default="", max_length=2048)
     side: Literal["left", "right"] = "right"
     accessibility_side: Literal["left", "right"] = "left"
     accessibility_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
     feedback_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
     accessibility_brand: str = Field(default="SiteKraken", max_length=50)
+    accessibility_brand_url: str = Field(default="", max_length=2048)
     accessibility_icon: str = Field(default="", max_length=65536)
     feedback_icon: str = Field(default="", max_length=65536)
 
@@ -84,6 +86,29 @@ class Site(BaseModel):
         if not value.strip():
             raise ValueError("Enter text other than spaces.")
         return value.strip()
+
+    @field_validator("brand_url", "accessibility_brand_url")
+    @classmethod
+    def brand_link(cls, value):
+        value = value.strip()
+        if not value:
+            return ""
+        message = "Enter a full brand URL starting with https:// or http://."
+        try:
+            url = urlsplit(value)
+            port = url.port
+        except ValueError:
+            raise ValueError(message) from None
+        if (
+            url.scheme not in ("http", "https")
+            or not url.hostname
+            or url.username is not None
+            or port == 0
+            or "\\" in value
+            or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value)
+        ):
+            raise ValueError(message)
+        return value
 
     @field_validator("alert_text")
     @classmethod

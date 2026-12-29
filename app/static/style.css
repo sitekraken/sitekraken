@@ -84,10 +84,12 @@ header strong {
 .spacer {
   flex: 1;
 }
-.slash {
-  color: #ccc;
-  font-size: 22px;
-  margin: 0 10px;
+.site-divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin-inline: 10px;
+  background: var(--edge, #dedede);
 }
 button,
 select,
@@ -404,7 +406,7 @@ input[type="checkbox"] {
   h1 {
     flex-basis: 100%;
   }
-  .slash {
+  .site-divider {
     display: none;
   }
   header strong {

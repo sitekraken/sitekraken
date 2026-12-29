@@ -95,6 +95,28 @@ class ServiceTests(unittest.TestCase):
                 json={"display_name": before["display_name"], "theme": before["theme"]},
             ).raise_for_status()
 
+    def test_widget_brand_links_and_alert_defaults(self):
+        path = "/api/sites/new"
+        for field in ("brand_url", "accessibility_brand_url"):
+            response = self.http.put(
+                path,
+                headers=self.admin,
+                json={**self.config, field: "javascript:alert(1)"},
+            )
+            self.assertEqual(response.status_code, 422)
+        links = {
+            "brand_url": "https://example.org/feedback",
+            "accessibility_brand_url": "https://example.org/accessibility",
+        }
+        result = self.http.put(path, headers=self.admin, json={**self.config, **links})
+        self.assertEqual(result.status_code, 200)
+        config = self.http.get(
+            "/collect/" + result.json()["id"], headers=self.origin
+        ).json()
+        self.assertEqual({key: config[key] for key in links}, links)
+        self.assertEqual(config["alert_info_color"], "#182641")
+        self.assertEqual(config["alert_color"], "#a12626")
+
     def test_registration(self):
         data = {
             "email": secrets.token_hex(10) + "@example.org",

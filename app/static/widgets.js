@@ -1,5 +1,5 @@
 import { present } from "./modal.js";
-import { bannerCopy } from "./banner.js";
+import { alertColors, bannerCopy } from "./banner.js";
 const css = `
 :host{all:initial;position:relative;z-index:2147483646;font:15px/1.45 system-ui,sans-serif;color:#151a24}
 :host([data-sk-top-alert]){display:block;width:100%;grid-column:1/-1}
@@ -78,14 +78,17 @@ main{padding:18px 20px}
 .tile[aria-pressed=true],.rating[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:transparent}
 .tile[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:7px}
 small{font-size:12px;color:#586174;margin-left:auto;overflow-wrap:anywhere}
+.widget-brand a{color:inherit;text-underline-offset:3px}
 textarea{width:100%;height:125px;resize:vertical;cursor:text;margin:8px 0;font-size:16px}
 .rating-range{display:grid;grid-template-columns:1fr 1fr;gap:12px;color:#515a6a;font-size:13px;margin:-4px 0 18px;overflow-wrap:anywhere}
 .rating-range span:last-child{text-align:right}
 .ratings{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr))}.rating{padding:10px 2px;min-width:0;min-height:44px}
-form{padding:22px}
 form .row,section .row{margin:12px 0}
-form .primary{width:100%;margin:14px 0}
-form small{display:block;text-align:center}
+dialog .feedback-form{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.feedback-form footer{flex-direction:column;align-items:stretch}
+.feedback-form footer button{width:100%}
+.feedback-form footer button[hidden]{display:none}
+.feedback-form .widget-brand{margin-inline:auto;text-align:center}
 [role=alert]{color:#a21822}
 .guide{left:0;right:0;height:4px;background:#ffb900;pointer-events:none;top:50%;box-shadow:0 0 1px #222}
 @media(max-width:480px){dialog.drawer{margin:auto}header{padding-inline:14px 10px}footer,main{padding:14px}.grid{gap:6px}.tile{font-size:12px}.row{gap:5px}}
@@ -105,6 +108,28 @@ function button(parent, label, click, cls) {
 }
 function icon(el, name) {
   el.insertAdjacentHTML("afterbegin", icons[name]);
+}
+function addBrand(footer, name, href) {
+  const brand = name?.trim();
+  if (!brand) return;
+  const text = add(footer, "small", "", "widget-brand");
+  if (href) {
+    try {
+      const destination = new URL(href);
+      if (
+        ["http:", "https:"].includes(destination.protocol) &&
+        !destination.username &&
+        !destination.password
+      ) {
+        const link = add(text, "a", brand);
+        link.href = destination.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        return;
+      }
+    } catch {}
+  }
+  text.textContent = brand;
 }
 function theme(el, color) {
   const light = color
@@ -241,9 +266,7 @@ export function mount({
     };
     const metric = type === "feedback" ? "feedback_widget" : "accessibility";
     b.onclick = () => {
-      const body = dialog.querySelector(
-        "main:not([hidden]),form:not([hidden])",
-      );
+      const body = dialog.querySelector("main");
       if (body) body.scrollTop = 0;
       setToolsOpen(false);
       present(dialog);
@@ -283,18 +306,16 @@ export function mount({
     }
     alert.setAttribute("aria-label", "Announcement");
     const type = {
-      info: { key: "alert_info", icon: "/alert-info.svg", color: "#164780" },
+      info: { key: "alert_info", icon: "/alert-info.svg" },
       warning: {
         key: "alert_warning",
         icon: "/alert-warning.svg",
-        color: "#804509",
       },
     }[config.alert_type] || {
       key: "alert",
       icon: "/alert-icon.svg",
-      color: "#182641",
     };
-    theme(alert, config[type.key + "_color"] || type.color);
+    theme(alert, config[type.key + "_color"] || alertColors[type.key]);
     const content = add(alert, "div", "", "site-alert-content");
     addWidgetIcon(
       content,
@@ -401,7 +422,7 @@ export function mount({
       "person-standing",
     );
     dialog.dataset.side = side;
-    accessibility(root, dialog, config.accessibility_brand, usage);
+    accessibility(root, dialog, config, usage);
   }
   if (config.feedback) {
     const { dialog, title } = trigger(
@@ -416,16 +437,18 @@ export function mount({
   syncLauncher();
 }
 function feedback(dialog, config, post, track) {
-  const { brand, rating_scale: scale = 5 } = config;
+  const { brand, brand_url: brandUrl, rating_scale: scale = 5 } = config;
   const enabled = config.rating_enabled !== false;
-  const form = add(dialog, "form");
+  const form = add(dialog, "form", "", "feedback-form");
+  const main = add(form, "main");
+  const fields = add(main, "div");
   let rating = 0,
     row;
   if (enabled) {
     const low = config.rating_low?.trim() || "Very poor";
     const high = config.rating_high?.trim() || "Excellent";
-    add(form, "p", "Rate your experience (optional)");
-    row = add(form, "div", "", "row");
+    add(fields, "p", "Rate your experience (optional)");
+    row = add(fields, "div", "", "row");
     row.classList.add("ratings");
     row.style.setProperty(
       "--columns",
@@ -449,24 +472,17 @@ function feedback(dialog, config, post, track) {
       b.setAttribute("aria-label", n + " out of " + scale);
       b.setAttribute("aria-pressed", "false");
     }
-    const range = add(form, "div", "", "rating-range");
+    const range = add(fields, "div", "", "rating-range");
     add(range, "span", `1 · ${low}`);
     add(range, "span", `${scale} · ${high}`);
   }
-  const label = add(form, "label", "Your feedback");
+  const label = add(fields, "label", "Your feedback");
   const input = add(label, "textarea");
   form.noValidate = true;
   input.maxLength = 1000;
   input.required = true;
   input.placeholder = "What worked well? What could be better?";
-  add(
-    form,
-    "small",
-    enabled
-      ? "Sending shares your message, the page path, and any rating you choose with the site owner."
-      : "Sending shares your message and the page path with the site owner.",
-  );
-  const notice = add(form, "p");
+  const notice = add(fields, "p");
   notice.setAttribute("role", "alert");
   notice.id = "feedback-notice";
   input.setAttribute("aria-describedby", notice.id);
@@ -474,26 +490,41 @@ function feedback(dialog, config, post, track) {
     input.removeAttribute("aria-invalid");
     notice.textContent = "";
   };
-  const submit = add(form, "button", "Send feedback", "primary");
-  submit.onclick = () => track("Send clicked");
-  if (brand) add(form, "small", brand);
-  const done = add(dialog, "main");
+  const done = add(main, "div");
   done.hidden = true;
   add(done, "h2", "Thank you for your feedback!");
-  button(done, "Done", () => {
+  const footer = add(form, "footer");
+  const submit = add(footer, "button", "Send feedback", "primary");
+  submit.onclick = () => track("Send clicked");
+  const finish = button(footer, "Done", () => {
     track("Done clicked");
     dialog.close();
   });
-  dialog.addEventListener("close", () => {
-    done.hidden = true;
-    form.hidden = false;
-  });
+  finish.hidden = true;
+  addBrand(footer, brand, brandUrl);
+  function showDone(submitted) {
+    done.hidden = finish.hidden = !submitted;
+    fields.hidden = submit.hidden = submitted;
+    main.scrollTop = 0;
+    if (submitted) finish.focus({ preventScroll: true });
+  }
+  function showNotice(message) {
+    notice.textContent = message;
+    if (dialog.open) {
+      const bottom = notice.getBoundingClientRect().bottom;
+      main.scrollTop += Math.max(
+        0,
+        bottom - main.getBoundingClientRect().bottom + 8,
+      );
+    }
+  }
+  dialog.addEventListener("close", () => showDone(false));
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (submit.disabled) return;
     if (!input.value.trim()) {
       input.setAttribute("aria-invalid", "true");
-      notice.textContent = "Enter a message before sending feedback.";
+      showNotice("Enter a message before sending feedback.");
       input.focus({ preventScroll: true });
       return;
     }
@@ -506,15 +537,17 @@ function feedback(dialog, config, post, track) {
         ...(enabled ? { rating, rating_scale: scale } : {}),
       });
       if (res.status === 409) {
-        notice.textContent =
-          "The rating scale changed. Reload the page before submitting.";
+        showNotice(
+          "The rating scale changed. Reload the page before submitting.",
+        );
         return;
       }
       if (res.status === 429) {
-        notice.textContent =
+        showNotice(
           "Too many messages. Try again in " +
-          (res.headers.get("Retry-After") || 60) +
-          " seconds.";
+            (res.headers.get("Retry-After") || 60) +
+            " seconds.",
+        );
         return;
       }
       if (!res.ok) throw Error();
@@ -523,19 +556,15 @@ function feedback(dialog, config, post, track) {
       if (rating)
         row.children[rating - 1].setAttribute("aria-pressed", "false");
       rating = 0;
-      if (dialog.open) {
-        form.hidden = true;
-        done.hidden = false;
-        done.querySelector("button").focus({ preventScroll: true });
-      }
+      if (dialog.open) showDone(true);
     } catch {
-      notice.textContent = "Could not send feedback. Please try again.";
+      showNotice("Could not send feedback. Please try again.");
     } finally {
       submit.disabled = false;
     }
   };
 }
-function accessibility(root, dialog, brand, usage) {
+function accessibility(root, dialog, config, usage) {
   dialog.className = "drawer";
   const main = add(dialog, "main");
   const footer = add(dialog, "footer");
@@ -676,7 +705,7 @@ function accessibility(root, dialog, brand, usage) {
   dialog.addEventListener("close", () => {
     for (const t of tiles) if (t.on) usage("retained", t.label);
   });
-  if (brand) add(footer, "small", brand);
+  addBrand(footer, config.accessibility_brand, config.accessibility_brand_url);
   apply();
 }
 // Lucide icons, see lucide-license.txt

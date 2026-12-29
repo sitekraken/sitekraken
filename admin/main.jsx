@@ -207,7 +207,7 @@ function App() {
           )}
           {config && !creating && (
             <div className="admin-site">
-              <span className="slash">/</span>
+              <span className="site-divider" aria-hidden="true" />
               <Picker id="sites" label="Website" value={site} onChange={select}>
                 {Object.entries(sites).map(([id, s]) => (
                   <option key={id} value={id}>
