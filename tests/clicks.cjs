@@ -33,12 +33,15 @@ const server = http.createServer((req, res) => {
  <script defer src="${base}/tracker.js" data-site="${id}"></script>
  <button data-sk-label="Buy"><span>Checkout</span></button>
  <a id="docs" href="/docs?api_key=secret#private"><span>Docs</span></a>
+ <a data-stay href="/summer"><span>Voir l’été →</span><span hidden>secret</span></a>
+ <button><span>Open</span>   <span>details</span></button>
+ <button>person@example.org</button>
  <div data-sk-ignore><button id="ignored">Ignore</button></div>
  <div role="link" data-sk-url="https://user:secret@example.org/go?key=secret#private" data-sk-label="Start">Start</div>
  <button id="fake">Fake</button>
  <input type="button" id="submit" value="secret">
  <a data-sk-label="Next" href="/finished?token=secret">Continue</a>
- <script>document.addEventListener("click",e=>{if(e.target.closest("#docs"))e.preventDefault()})</script>`);
+ <script>document.addEventListener("click",e=>{if(e.target.closest("#docs,[data-stay]"))e.preventDefault()})</script>`);
 });
 async function run(browser, mode) {
   const grouped = !integration && mode === "aggregate";
@@ -272,6 +275,9 @@ async function run(browser, mode) {
   }
   await press("Checkout");
   await press("Docs");
+  await press("Voir l’été →");
+  await page.getByRole("button", { name: "Open details", exact: true }).click();
+  await press("person@example.org");
   await press("Start");
   await page.click("#submit");
   await press("Ignore");
@@ -287,13 +293,16 @@ async function run(browser, mode) {
   await page.waitForURL("**/finished?token=secret");
   await wait(650);
   const eligible = mode === "journey" || mode === "aggregate";
-  assert.equal(clicks.length, eligible ? 6 : 0, mode + " click count");
+  assert.equal(clicks.length, eligible ? 9 : 0, mode + " click count");
   if (eligible) {
     assert.deepEqual(
       clicks.map((c) => [c.kind, c.target, c.destination]),
       [
         ["button", "Buy", ""],
         ["link", "docs", origin + "/docs"],
+        ["link", "Voir l’été →", origin + "/summer"],
+        ["button", "Open details", ""],
+        ["button", "Unlabeled", ""],
         ["link", "Start", "https://example.org/go"],
         ["button", "submit", ""],
         ["button", "Pay", origin + "/pay"],
@@ -303,7 +312,11 @@ async function run(browser, mode) {
     assert.ok(
       clicks.every((c) => !!c.journey === (mode === "journey") && !c.visitor),
     );
-    assert.ok(!/secret|private|api_key/.test(JSON.stringify(clicks)));
+    assert.ok(
+      !/secret|private|api_key|person@example\.org/.test(
+        JSON.stringify(clicks),
+      ),
+    );
   }
   await page.close();
   console.log(mode, clicks.length, "clicks");

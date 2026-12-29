@@ -167,10 +167,11 @@ docker compose ps</pre>
         <pre>window.dispatchEvent(new Event("sitekraken:consent"))</pre>
         <h2 id="events">Clicks and journeys</h2>
         <p>
-          Links and buttons are tracked by default. Use a descriptive label for
-          each control and supply a destination for JavaScript navigation. Add
-          <code>data-sk-ignore</code> to exclude a control or group from click
-          tracking. Keep sensitive details out of paths, IDs, and labels.
+          Links and buttons are tracked by default. Labels use
+          <code>data-sk-label</code>, then the element ID, then short visible
+          text. Use an explicit label when a control contains personal or
+          changing text. Add <code>data-sk-ignore</code> to exclude a control
+          or group, and supply a destination for JavaScript navigation.
         </p>
         <pre>
 &lt;section data-sk-section="Pricing"&gt;

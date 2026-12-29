@@ -301,6 +301,28 @@
         return "";
       }
     }
+    function controlLabel(control) {
+      const explicit = control.dataset.skLabel || control.id;
+      if (/^[A-Za-z0-9 _.-]{1,64}$/.test(explicit)) return explicit;
+      if (
+        !(control instanceof HTMLElement) ||
+        control.isContentEditable ||
+        control.querySelector(
+          '[contenteditable]:not([contenteditable="false"])',
+        )
+      )
+        return "Unlabeled";
+      const text = control.innerText.replace(/\s+/g, " ").trim();
+      if (
+        !/^[\p{L}\p{M}\p{N}\p{P}\p{S} ]{1,64}$/u.test(text) ||
+        /@|https?:\/\/|\bwww\.|\b(?=[a-f0-9-]*\d)[a-f0-9-]{12,}\b/i.test(
+          text,
+        ) ||
+        (text.match(/\p{Nd}/gu)?.length ?? 0) >= 7
+      )
+        return "Unlabeled";
+      return text;
+    }
     function clicked(event) {
       if (!event.isTrusted || (event.type === "auxclick" && event.button !== 1))
         return;
@@ -324,11 +346,10 @@
           control.matches('a[href],area[href],[role="link"]'));
       if (!link && event.type === "auxclick") return;
       if (!canTrack()) return;
-      const label = control.dataset.skLabel || control.id;
       engage();
       const click = {
         kind: link ? "link" : "button",
-        target: /^[A-Za-z0-9 _.-]{1,64}$/.test(label) ? label : "Unlabeled",
+        target: controlLabel(control),
         destination: destination(
           control.dataset.skUrl || control.getAttribute("href"),
         ),

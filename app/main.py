@@ -2,10 +2,12 @@ import asyncio
 import base64
 import json
 import logging
+import re
 import secrets
 import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
+from unicodedata import category
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
@@ -389,7 +391,7 @@ class Event(BaseModel):
     journey: str = Field(default="", pattern=r"^[0-9a-f]{32}$")
     seq: int = Field(default=0, ge=0, le=4294967295)
     destination: str = Field(default="", max_length=1024)
-    target: str = Field(default="", pattern=r"^[A-Za-z0-9 _.-]{0,64}$")
+    target: str = Field(default="", max_length=64)
     section: str = Field(default="", pattern=r"^[A-Za-z0-9 _.-]{0,64}$")
     depth: int = Field(default=0, ge=0, le=100)
     tab: str = Field(default="", pattern=r"^[0-9a-f]{24}$")
@@ -401,6 +403,17 @@ class Event(BaseModel):
     message: str = Field(default="", max_length=1000)
     rating: int = Field(default=0, ge=0, le=10, strict=True)
     rating_scale: int = Field(default=5, ge=2, le=10, strict=True)
+
+    @field_validator("target")
+    @classmethod
+    def control_label(cls, value, info: ValidationInfo):
+        if info.data.get("kind") in ("link", "button"):
+            valid = all(c == " " or category(c)[0] in "LMNPS" for c in value)
+        else:
+            valid = re.fullmatch(r"[A-Za-z0-9 _.-]*", value)
+        if not valid:
+            raise ValueError("Invalid event label")
+        return value
 
 
 @app.post("/collect/{key}", status_code=202)

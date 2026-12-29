@@ -331,8 +331,9 @@ export function Settings({ id, config: initial = defaults, onSave }) {
               </p>
               {toggle("clicks", "Track link and button clicks")}
               <p>
-                Label controls with data-sk-label. Exclude sensitive areas with
-                data-sk-ignore. Target URLs omit query strings and fragments.
+                Click reports use data-sk-label, then the element ID, then short
+                visible text. Exclude sensitive controls with data-sk-ignore.
+                Target URLs omit query strings and fragments.
               </p>
               {toggle("journeys", "Track visitor journeys")}
               <p>
