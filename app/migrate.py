@@ -59,7 +59,6 @@ async def migrate():
             UNIQUE(client,site,account),
             FOREIGN KEY(site,account) REFERENCES members(site,account) ON DELETE CASCADE
         );
-        CREATE INDEX IF NOT EXISTS mcp_grants_by_site ON mcp_grants(site);
         CREATE INDEX IF NOT EXISTS mcp_clients_expiry ON mcp_clients(expires);
         CREATE TABLE IF NOT EXISTS mcp_used_refresh (
             digest text PRIMARY KEY,
@@ -70,6 +69,21 @@ async def migrate():
         DROP TABLE IF EXISTS bootstrap;
         DELETE FROM invites WHERE expires<=now();
         """)
+        if not await db.fetchval("SELECT 1 FROM migrations WHERE id='mcp-grant-sites-v1'"):
+            await db.execute("""
+                ALTER TABLE mcp_grants ADD UNIQUE(id, account);
+                CREATE TABLE mcp_grant_sites (
+                    grant_id bigint NOT NULL, site text NOT NULL, account bigint NOT NULL,
+                    PRIMARY KEY(grant_id, site),
+                    FOREIGN KEY(grant_id, account) REFERENCES mcp_grants(id, account) ON DELETE CASCADE,
+                    FOREIGN KEY(site, account) REFERENCES members(site, account) ON DELETE CASCADE
+                );
+                CREATE INDEX mcp_grant_sites_by_member ON mcp_grant_sites(site, account);
+                INSERT INTO mcp_grant_sites(grant_id, site, account)
+                    SELECT id, site, account FROM mcp_grants;
+                ALTER TABLE mcp_grants DROP COLUMN site;
+                INSERT INTO migrations VALUES('mcp-grant-sites-v1');
+            """)
         # Existing accounts predate server ownership. Never infer it from signup order.
         if email := os.getenv("OWNER_EMAIL", "").strip().lower():
             await db.execute(

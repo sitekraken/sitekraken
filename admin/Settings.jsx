@@ -72,7 +72,7 @@ function McpConnection({ site }) {
   const disconnect = (id) => {
     modal(
       "Revoke MCP access",
-      '<form><p>This client will need to sign in and request access again.</p><button class="black">Revoke access</button></form>',
+      '<form><p>This removes the client’s access to this website. To restore it, the client must request access again.</p><button class="black">Revoke access</button></form>',
       async () => {
         await api("mcp/connections/" + site + "/" + id, "DELETE");
         setConnection((current) => ({
@@ -87,7 +87,7 @@ function McpConnection({ site }) {
 
   return (
     <>
-      <p>Connect from Codex and sign in to SiteKraken to approve read-only access to this website.</p>
+      <p>Connect from Codex and sign in to SiteKraken to choose which MCP-enabled websites the client can read.</p>
       {failed && <p role="alert">Could not load MCP connections.</p>}
       {connection && (
         <>

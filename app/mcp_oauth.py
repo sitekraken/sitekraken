@@ -4,6 +4,7 @@ import json
 import re
 import secrets
 from time import time
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -45,9 +46,9 @@ eligible_sites = """
     FROM members m JOIN sites s ON s.id=m.site
     WHERE m.account=$1 AND s.config->>'mcp'='true'
 """
-active_grant = """
-    SELECT g.* FROM mcp_grants g JOIN sites s ON s.id=g.site
-    WHERE g.audience=$2 AND g.refresh_until>now() AND s.config->>'mcp'='true'
+active_sites = """
+    FROM mcp_grant_sites gs JOIN sites s ON s.id=gs.site
+    WHERE gs.grant_id=g.id AND s.config->>'mcp'='true'
 """
 
 
@@ -77,7 +78,7 @@ class LoopbackClient(OAuthClientInformationFull):
 
 class Code(AuthorizationCode):
     account: int
-    site: str
+    sites: list[str]
 
 
 class Provider:
@@ -126,7 +127,10 @@ class Provider:
     async def load_authorization_code(self, client, authorization_code):
         raw = await store.state.get(redis_key("code", authorization_code))
         if raw:
-            code = Code.model_validate_json(raw)
+            data = json.loads(raw)
+            if "site" in data:
+                data["sites"] = [data.pop("site")]
+            code = Code.model_validate(data)
             if code.client_id == client.client_id:
                 return code
 
@@ -136,27 +140,58 @@ class Provider:
         code = authorization_code
         tokens = self.tokens()
         async with store.pool.acquire() as db, db.transaction():
-            result = await db.fetchval(
-                """INSERT INTO mcp_grants(client,site,account,audience,access_digest,refresh_digest)
-                   SELECT $1,s.id,m.account,$4,$5,$6 FROM members m JOIN sites s ON s.id=m.site
-                   WHERE m.site=$2 AND m.account=$3 AND s.config->>'mcp'='true'
-                   ON CONFLICT(client,site,account) DO UPDATE SET
-                       audience=excluded.audience,access_digest=excluded.access_digest,
-                       refresh_digest=excluded.refresh_digest,access_until=excluded.access_until,
-                       refresh_until=excluded.refresh_until,created=now()
-                   RETURNING id""",
-                client.client_id, code.site, code.account, endpoint.resource,
-                auth.digest(tokens.access_token), auth.digest(tokens.refresh_token),
+            # Serialize exchanges for this client so simultaneous approvals for
+            # the same sites renew one grant, as they did for a single site.
+            await db.fetchval("SELECT id FROM mcp_clients WHERE id=$1 FOR UPDATE", client.client_id)
+            selected = await db.fetch(
+                eligible_sites + " AND s.id=ANY($2::text[]) ORDER BY s.id FOR SHARE OF s, m",
+                code.account, code.sites,
             )
-            if result:
-                await db.execute("DELETE FROM mcp_used_refresh WHERE grant_id=$1", result)
-        if not result:
-            raise TokenError("invalid_grant", "The selected site is no longer available.")
+            if not selected or len(selected) != len(code.sites):
+                raise TokenError("invalid_grant", "One or more selected websites are no longer available.")
+
+            await db.fetch(
+                """SELECT id FROM mcp_grants
+                   WHERE client=$1 AND account=$2 AND audience=$3 ORDER BY id FOR UPDATE""",
+                client.client_id, code.account, endpoint.resource,
+            )
+            grant = await db.fetchval(
+                """SELECT g.id FROM mcp_grants g
+                   WHERE g.client=$1 AND g.account=$2 AND g.audience=$3
+                     AND $4::text[] = ARRAY(SELECT gs.site FROM mcp_grant_sites gs
+                                           WHERE gs.grant_id=g.id ORDER BY gs.site)
+                   ORDER BY g.created DESC, g.id DESC LIMIT 1""",
+                client.client_id, code.account, endpoint.resource, [row["id"] for row in selected],
+            )
+            digests = (auth.digest(tokens.access_token), auth.digest(tokens.refresh_token))
+            if grant is not None:
+                await db.execute(
+                    """UPDATE mcp_grants SET access_digest=$2,refresh_digest=$3,
+                              access_until=now()+interval '15 minutes',
+                              refresh_until=now()+interval '30 days',created=now()
+                       WHERE id=$1""",
+                    grant, *digests,
+                )
+                await db.execute("DELETE FROM mcp_used_refresh WHERE grant_id=$1", grant)
+                return tokens
+
+            result = await db.fetchval(
+                """INSERT INTO mcp_grants(client,account,audience,access_digest,refresh_digest)
+                   VALUES($1,$2,$3,$4,$5)
+                   RETURNING id""",
+                client.client_id, code.account, endpoint.resource, *digests,
+            )
+            await db.execute(
+                """INSERT INTO mcp_grant_sites(grant_id, site, account)
+                   SELECT $1, site, $2 FROM unnest($3::text[]) AS selected(site)""",
+                result, code.account, code.sites,
+            )
         return tokens
 
     async def load_refresh_token(self, client, refresh_token):
         row = await store.pool.fetchrow(
-            active_grant + """ AND g.client=$3 AND
+            f"""SELECT g.* FROM mcp_grants g WHERE g.audience=$2 AND g.refresh_until>now()
+                 AND g.client=$3 AND EXISTS(SELECT 1 {active_sites}) AND
                  (g.refresh_digest=$1 OR EXISTS(
                      SELECT FROM mcp_used_refresh u WHERE u.digest=$1 AND u.grant_id=g.id
                  ))""",
@@ -173,11 +208,11 @@ class Provider:
         digest = auth.digest(refresh_token.token)
         async with store.pool.acquire() as db, db.transaction():
             result = await db.fetchval(
-                """UPDATE mcp_grants g SET access_digest=$4,refresh_digest=$5,
+                f"""UPDATE mcp_grants g SET access_digest=$4,refresh_digest=$5,
                           access_until=now()+interval '15 minutes'
                    WHERE g.refresh_digest=$1 AND g.audience=$2 AND g.client=$3
                      AND g.refresh_until>now()
-                     AND EXISTS(SELECT FROM sites WHERE id=g.site AND config->>'mcp'='true')
+                     AND EXISTS(SELECT 1 {active_sites})
                    RETURNING g.id""",
                 digest, endpoint.resource, client.client_id,
                 auth.digest(tokens.access_token), auth.digest(tokens.refresh_token),
@@ -205,13 +240,15 @@ class Provider:
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
             return None
         row = await store.pool.fetchrow(
-            active_grant + " AND g.access_digest=$1 AND g.access_until>now()",
+            f"""SELECT g.*, (SELECT jsonb_object_agg(s.id, s.config->>'name') {active_sites}) AS sites
+                FROM mcp_grants g WHERE g.access_digest=$1 AND g.audience=$2
+                  AND g.access_until>now() AND g.refresh_until>now()""",
             auth.digest(token), endpoint.resource,
         )
-        if row:
+        if row and row["sites"]:
             return AccessToken(
                 token=token, client_id=row["client"], resource=row["audience"],
-                scopes=[endpoint.scope], claims={"site": row["site"]},
+                scopes=[endpoint.scope], claims={"sites": json.loads(row["sites"])},
                 expires_at=int(row["access_until"].timestamp()),
             )
 
@@ -286,17 +323,18 @@ async def consent_page():
 class Consent(BaseModel):
     request_id: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
     site: str | None = Field(default=None, max_length=20)
+    sites: list[Annotated[str, Field(min_length=1, max_length=20)]] | None = None
     deny: bool = False
 
 
 async def consent_request(request_id):
     raw = await store.state.get(redis_key("consent", request_id))
     if not raw:
-        raise HTTPException(410, "This connection request expired. Start again from Codex.")
+        raise HTTPException(410, "This connection request expired. Start again from your MCP client.")
     data = json.loads(raw)
     client = await provider.get_client(data["client_id"])
     if not client:
-        raise HTTPException(410, "This client registration expired. Reconnect from Codex.")
+        raise HTTPException(410, "This client registration expired. Reconnect from your MCP client.")
     return client, AuthorizationParams.model_validate(data["params"])
 
 
@@ -316,8 +354,14 @@ async def consent_details(request: Request, request_id: str):
 async def consent_decision(request: Request, data: Consent):
     client, params = await consent_request(data.request_id)
     uid = request.state.uid
-    if not data.deny and not await store.pool.fetchval(eligible_sites + " AND s.id=$2", uid, data.site):
-        raise HTTPException(403, "Choose a site that has MCP enabled and that you can access.")
+    selection = data.sites
+    if selection is None:
+        selection = [data.site] if data.site else []
+    sites = list(dict.fromkeys(selection))
+    if not data.deny:
+        eligible = await store.pool.fetch(eligible_sites + " AND s.id=ANY($2::text[])", uid, sites)
+        if not sites or len(eligible) != len(sites):
+            raise HTTPException(403, "Choose websites that have MCP enabled and that you can access.")
     if not await store.state.getdel(redis_key("consent", data.request_id)):
         raise HTTPException(410, "This connection request has already been completed.")
     callback = str(params.redirect_uri)
@@ -326,7 +370,7 @@ async def consent_decision(request: Request, data: Consent):
     else:
         code = Code(
             code=secrets.token_urlsafe(32), client_id=client.client_id, account=uid,
-            site=data.site, expires_at=time()+120, scopes=[endpoint.scope],
+            sites=sites, expires_at=time()+120, scopes=[endpoint.scope],
             redirect_uri=params.redirect_uri, code_challenge=params.code_challenge,
             redirect_uri_provided_explicitly=params.redirect_uri_provided_explicitly,
             resource=endpoint.resource,
@@ -341,8 +385,9 @@ async def connections(request: Request, site: str):
     role = await auth.access(request, site)
     rows = await store.pool.fetch(
         """SELECT g.id, c.config->>'client_name' AS client, a.email, g.created
-           FROM mcp_grants g JOIN mcp_clients c ON c.id=g.client JOIN accounts a ON a.id=g.account
-           WHERE g.site=$1 AND g.refresh_until>now() AND g.audience=$4
+           FROM mcp_grant_sites gs JOIN mcp_grants g ON g.id=gs.grant_id
+           JOIN mcp_clients c ON c.id=g.client JOIN accounts a ON a.id=g.account
+           WHERE gs.site=$1 AND g.refresh_until>now() AND g.audience=$4
              AND (g.account=$2 OR $3) ORDER BY g.created DESC""",
         site, request.state.uid, role == "admin", endpoint.resource,
     )
@@ -352,10 +397,21 @@ async def connections(request: Request, site: str):
 @router.delete("/api/mcp/connections/{site}/{connection}", status_code=204)
 async def disconnect(request: Request, site: str, connection: int):
     role = await auth.access(request, site)
-    await store.pool.execute(
-        "DELETE FROM mcp_grants WHERE site=$1 AND id=$2 AND (account=$3 OR $4)",
-        site, connection, request.state.uid, role == "admin",
-    )
+    async with store.pool.acquire() as db, db.transaction():
+        grant = await db.fetchval(
+            """SELECT g.id FROM mcp_grants g
+               JOIN mcp_grant_sites gs ON gs.grant_id=g.id
+               WHERE gs.site=$1 AND g.id=$2 AND (g.account=$3 OR $4)
+                 AND g.audience=$5 FOR UPDATE OF g""",
+            site, connection, request.state.uid, role == "admin", endpoint.resource,
+        )
+        if grant is not None:
+            await db.execute("DELETE FROM mcp_grant_sites WHERE grant_id=$1 AND site=$2", grant, site)
+            await db.execute(
+                """DELETE FROM mcp_grants WHERE id=$1
+                   AND NOT EXISTS(SELECT FROM mcp_grant_sites WHERE grant_id=$1)""",
+                grant,
+            )
     return Response(status_code=204)
 
 

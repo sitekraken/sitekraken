@@ -1,6 +1,9 @@
 const requestId = location.hash.slice(1);
 const login = document.querySelector("#login");
 const approve = document.querySelector("#approve");
+const connect = approve.querySelector('[value="approve"]');
+const siteGroup = document.querySelector("#consent-sites");
+const options = document.querySelector("#site-options");
 const description = document.querySelector("#connection-description");
 const status = document.querySelector("#connection-status");
 let token = sessionStorage.getItem("sk-session") || "";
@@ -25,9 +28,18 @@ async function request(path, body) {
 
 async function showConsent() {
   const { client, sites } = await request("mcp/consent?request_id=" + requestId);
-  description.textContent = `${client} is requesting access to read reports for one website.`;
-  approve.elements.site.replaceChildren(...sites.map(({ id, name }) => new Option(name, id)));
-  approve.querySelector('[value="approve"]').disabled = !sites.length;
+  description.textContent = `${client} will have read-only access to reports for the websites you select.`;
+  options.replaceChildren(...sites.map(({ id, name }) => {
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "sites";
+    checkbox.value = id;
+    const label = document.createElement("label");
+    label.append(checkbox, document.createTextNode(name));
+    return label;
+  }));
+  siteGroup.hidden = !sites.length;
+  connect.disabled = true;
   if (!sites.length) status.textContent = "No sites are available. Enable MCP for a site you can access, then reconnect.";
   login.hidden = true;
   approve.hidden = false;
@@ -57,20 +69,29 @@ login.onsubmit = (event) => {
   });
 };
 
-approve.onsubmit = (event) => {
+options.onchange = () => {
+  connect.disabled = !options.querySelector(":checked");
+};
+
+approve.onsubmit = async (event) => {
   event.preventDefault();
-  submit(approve, async () => {
+  const deny = event.submitter?.value === "deny";
+  const sites = new FormData(approve).getAll("sites");
+  if (!deny && !sites.length) return;
+  siteGroup.disabled = true;
+  await submit(approve, async () => {
     const { redirect } = await request("mcp/consent", {
       request_id: requestId,
-      site: approve.elements.site.value || null,
-      deny: event.submitter.value === "deny",
+      sites,
+      deny,
     });
     location.replace(redirect);
   });
+  siteGroup.disabled = false;
 };
 
 if (!/^[A-Za-z0-9_-]{43}$/.test(requestId)) {
-  status.textContent = "Start the connection from Codex to open a new request.";
+  status.textContent = "Start the connection from your MCP client to open a new request.";
 } else if (token) {
   showConsent().catch((error) => {
     if (error.status === 401) {

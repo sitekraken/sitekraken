@@ -422,6 +422,13 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(report["feedback"][0]["message"], "Useful page")
 
     def test_mcp_oauth(self):
+        second_config = {**self.config, "name": "Second MCP website"}
+        second = self.http.put(
+            "/api/sites/new", headers=self.admin, json=second_config,
+        ).json()["id"]
+        unapproved = self.http.put(
+            "/api/sites/new", headers=self.admin, json=self.config,
+        ).json()["id"]
         metadata = self.http.get("/.well-known/oauth-protected-resource/bridge/mcp").json()
         resource = metadata["resource"]
         self.assertIn("analytics:read", metadata["scopes_supported"])
@@ -450,12 +457,20 @@ class ServiceTests(unittest.TestCase):
         consent = "/api/mcp/consent"
         self.assertEqual(self.http.get(consent, params={"request_id": request_id}).status_code, 401)
         options = self.http.get(consent, params={"request_id": request_id}, headers=self.viewer)
-        self.assertNotIn(self.key, [item["id"] for item in options.json()["sites"]])
+        viewer_sites = [item["id"] for item in options.json()["sites"]]
+        self.assertNotIn(self.key, viewer_sites)
+        self.assertTrue(viewer_sites)
         self.assertEqual(self.http.post(consent, headers=self.viewer, json={
-            "request_id": request_id, "site": self.key,
+            "request_id": request_id, "sites": [viewer_sites[0], self.key],
+        }).status_code, 403)
+        self.assertEqual(self.http.post(consent, headers=self.admin, json={
+            "request_id": request_id, "sites": [],
+        }).status_code, 403)
+        self.assertEqual(self.http.post(consent, headers=self.admin, json={
+            "request_id": request_id, "sites": [self.key, "0"*20],
         }).status_code, 403)
         decision = self.http.post(consent, headers=self.admin, json={
-            "request_id": request_id, "site": self.key,
+            "request_id": request_id, "sites": [second, self.key, second],
         })
         callback = parse_qs(urlsplit(decision.json()["redirect"]).query)
         self.assertEqual(callback["state"], ["test-state"])
@@ -486,17 +501,35 @@ class ServiceTests(unittest.TestCase):
         result = first.json()["result"]
         self.assertFalse(result["isError"], result)
         sites = result.get("structuredContent") or json.loads(result["content"][0]["text"])
-        self.assertEqual(sites, {self.key: self.config["name"]})
-        self.assertTrue(tool(tokens["access_token"], "analytics", site="0"*20).json()["result"]["isError"])
+        self.assertEqual(sites, {self.key: self.config["name"], second: second_config["name"]})
+        for site in sites:
+            self.assertFalse(tool(tokens["access_token"], "analytics", site=site).json()["result"]["isError"])
+        self.assertTrue(tool(tokens["access_token"], "analytics", site=unapproved).json()["result"]["isError"])
+
+        second_path = "/api/mcp/connections/" + second
+        second_grants = self.http.get(second_path, headers=self.admin).json()["connections"]
+        self.assertEqual(len(second_grants), 1)
+        self.assertEqual(self.http.delete(
+            second_path + "/" + str(second_grants[0]["id"]), headers=self.admin,
+        ).status_code, 204)
+        self.assertEqual(self.http.get(second_path, headers=self.admin).json()["connections"], [])
+        remaining = tool(tokens["access_token"]).json()["result"]
+        self.assertEqual(
+            remaining.get("structuredContent") or json.loads(remaining["content"][0]["text"]),
+            {self.key: self.config["name"]},
+        )
+        self.assertTrue(tool(tokens["access_token"], "traffic_history", site=second).json()["result"]["isError"])
         refresh = {"client_id": client, "grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
         rotated = self.http.post("/token", data=refresh)
         self.assertEqual(rotated.status_code, 200, rotated.text)
         self.assertEqual(tool(tokens["access_token"]).status_code, 401)
         latest = rotated.json()["access_token"]
         self.assertEqual(tool(latest).status_code, 200)
+        self.assertTrue(tool(latest, "analytics", site=second).json()["result"]["isError"])
         grants_path = "/api/mcp/connections/" + self.key
         grants = self.http.get(grants_path, headers=self.admin).json()["connections"]
         self.assertEqual(len(grants), 1)
+        self.assertEqual(grants[0]["id"], second_grants[0]["id"])
         self.assertEqual(self.http.delete(grants_path + "/" + str(grants[0]["id"]), headers=self.viewer).status_code, 403)
         self.assertEqual(self.http.post("/token", data=refresh).status_code, 400)
         self.assertEqual(tool(latest).status_code, 401)

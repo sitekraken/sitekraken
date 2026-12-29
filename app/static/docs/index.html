@@ -272,8 +272,9 @@ docker compose ps</pre>
             For local Docker, the equivalent terminal commands are below.
           </li>
           <li>
-            Sign in with your SiteKraken account, choose the website, and allow
-            access. The grant covers that website’s aggregate reports.
+            Sign in with your SiteKraken account, select the websites you want to
+            share, and click <b>Connect</b>. The connection can read aggregate
+            reports for the selected websites.
           </li>
         </ol>
         <pre>codex mcp add sitekraken --url http://127.0.0.1:8140/bridge/mcp
@@ -283,7 +284,9 @@ codex mcp login sitekraken</pre>
           HTTPS origin, such as <code>https://app.example.com</code>. Render uses
           its service URL by default. Set the origin explicitly when using a
           custom domain. OAuth clients register automatically with loopback
-          callbacks. Site admins can revoke a connection under <b>Admin → MCP</b>.
+          callbacks.
+          Site admins can revoke a client’s access to their site under
+          <b>Admin → MCP</b>.
           Access tokens expire after 15 minutes. Connections require fresh approval
           after 30 days.
         </p>

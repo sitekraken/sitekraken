@@ -534,10 +534,10 @@ async def internal_reports(
         grant = await mcp_oauth.provider.load_access_token(token)
         if not grant:
             raise HTTPException(401)
-        allowed = grant.claims["site"]
+        allowed = grant.claims["sites"]
         if site is None:
-            return {allowed: (await store.site(allowed))["name"]}
-        if site != allowed:
+            return allowed
+        if site not in allowed:
             raise HTTPException(403)
     if site is None:
         return {
