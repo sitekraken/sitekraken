@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 const asset = (path) => new URL(path, import.meta.url).href;
+import { navigate, useLocation } from "./routes.js";
 import { PathFlow } from "./PathFlow.jsx";
 import { modal } from "./dialogs.js";
 import { addReportInfo } from "../app/static/help.js";
@@ -376,33 +377,23 @@ function ReportShell({ view, busy }) {
 
 const dateRanges = { 1: "Today", 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days" };
 const datePreference = "sk-report-days";
-function selectedDays() {
-  const requested = new URLSearchParams(location.search).get("days");
+function selectedDays(params) {
+  const requested = params.get("days");
   if (Object.hasOwn(dateRanges, requested)) return Number(requested);
   const saved = localStorage.getItem(datePreference);
   return Object.hasOwn(dateRanges, saved) ? Number(saved) : 30;
 }
-function current() {
-  const key = new URLSearchParams(location.search).get("report");
-  return Object.hasOwn(views, key) ? key : "overview";
-}
 export function Dashboard({ site, config, loadReport }) {
-  const [view, setView] = useState(current),
-    [days, setDays] = useState(selectedDays),
-    [refresh, reload] = useState(0),
-    [result, setResult] = useState({});
+  const url = useLocation();
+  const report = url.searchParams.get("report");
+  const view = Object.hasOwn(views, report) ? report : "overview";
+  const days = selectedDays(url.searchParams);
+  const [refresh, reload] = useState(0);
+  const [result, setResult] = useState({});
   const historyView = view === "history";
   const query = historyView
     ? "history/" + site
     : "report/" + site + "?days=" + days;
-  useEffect(() => {
-    const back = () => {
-      setView(current());
-      setDays(selectedDays());
-    };
-    window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
-  }, []);
   useEffect(() => {
     document.title = views[view] + " · SiteKraken";
   }, [view]);
@@ -425,8 +416,7 @@ export function Dashboard({ site, config, loadReport }) {
     const url = new URL(location.href);
     if (next === "overview") url.searchParams.delete("report");
     else url.searchParams.set("report", next);
-    history.pushState(null, "", url);
-    setView(next);
+    navigate(url);
   }
   return (
     <main className="wrap">
@@ -469,8 +459,7 @@ export function Dashboard({ site, config, loadReport }) {
                 const url = new URL(location.href);
                 localStorage.setItem(datePreference, v);
                 url.searchParams.set("days", v);
-                history.replaceState(null, "", url);
-                setDays(Number(v));
+                navigate(url, { replace: true });
               }}
             >
               {Object.entries(dateRanges).map(([n, label]) => (

@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { followLink } from "./routes.js";
 import { settingsNav } from "./settingsNav.js";
 import { team } from "../app/static/team.js";
 import { modal } from "./dialogs.js";
-import { api } from "./api.js";
+import { api, session } from "./api.js";
 import { bindValidation, showFailure, toast } from "../app/static/forms.js";
 import { websiteWizard } from "../app/static/wizard.js";
 import { editor, bindBanner } from "../app/static/banner-editor.js";
@@ -108,7 +109,7 @@ function McpConnection({ site }) {
   );
 }
 
-export function Settings({ id, config: initial = defaults, onSave }) {
+export function Settings({ id, config: initial = defaults, overviewHref, onCreate, onSave }) {
   const config = useRef(initial).current;
   const [bannerEnabled, setBannerEnabled] = useState(Boolean(config.banner));
   const [dirty, setDirty] = useState(false);
@@ -127,6 +128,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
     bindValidation(form, form.querySelector("#status"));
     if (create) websiteWizard(form);
     else {
+      document.title = "Admin · SiteKraken";
       const panel = document.getElementById("team-content");
       team({
         api,
@@ -159,6 +161,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
       btn = form.querySelector(".savebar button.black");
     if (btn.disabled || (!create && !dirty)) return;
     btn.disabled = true;
+    const credential = session.token;
     try {
       const values = formValues(form),
         body = Object.fromEntries(values);
@@ -171,17 +174,17 @@ export function Settings({ id, config: initial = defaults, onSave }) {
       for (const name of toggles) body[name] = values.has(name);
       body.origins = body.origins.split(/\s+/).filter(Boolean);
       const result = await api("sites/" + id, "PUT", body);
+      if (credential !== session.token) return;
       if (create) {
-        sessionStorage.setItem("sk-site", result.id);
-        location.assign("/?install=1");
+        onCreate(result.id, { ...body, role: "admin" }, form.isConnected);
       } else {
         savedValues.current = submitted;
         setDirty(snapshot(form) !== submitted);
         onSave({ ...body, role: "admin" });
-        toast("Changes saved");
+        if (form.isConnected) toast("Changes saved");
       }
     } catch (error) {
-      showFailure(error, form, form.querySelector("#status"));
+      if (form.isConnected) showFailure(error, form, form.querySelector("#status"));
     } finally {
       btn.disabled = false;
     }
@@ -245,7 +248,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
   return (
     <main className="wrap">
       <div className="page-intro">
-        <a href="/">← Overview</a>
+        <a href={overviewHref} onClick={followLink}>← Overview</a>
         <h1>{create ? "Add website" : "Admin"}</h1>
       </div>
       <div className="workspace">
@@ -526,7 +529,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
             {create && connection}
             <div className="savebar" hidden={!create && !dirty}>
               <span role="status" id="status" />
-              <a href="/">Cancel</a>
+              <a href={overviewHref} onClick={followLink}>Cancel</a>
               <button className="black">Save changes</button>
             </div>
           </form>

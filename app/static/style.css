@@ -39,7 +39,7 @@
 :root[data-theme="dark"] .black:hover {
   background: white;
 }
-:root[data-theme="dark"] :is(.admin-actions :is(a, button), #close, #reload, .range, .account-trigger) > img {
+:root[data-theme="dark"] :is(.admin-actions :is(a, button), #close, #reload, .range, .account-trigger, .account-options button) > img {
   filter: invert(1);
 }
 ::placeholder {
@@ -1573,6 +1573,12 @@ summary .month-row {
 .account-options button {
   width: 100%;
   min-height: 44px;
+  gap: 10px;
+}
+.account-options button > :is(svg, img) {
+  flex: none;
+  width: 17px;
+  height: 17px;
 }
 .account-options button + button {
   margin-top: 4px;

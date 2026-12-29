@@ -1,3 +1,5 @@
+import { followLink, routeEvent } from "./routes.js";
+
 // Keep the selected link visible inside the mobile strip without moving the page.
 export function settingsNav(form) {
   const workspace = form.closest(".workspace");
@@ -8,7 +10,7 @@ export function settingsNav(form) {
   }));
   const controller = new AbortController();
   const { signal } = controller;
-  let active, frame, selected;
+  let active, frame, selected, previousHash;
   function activate(section) {
     if (active === section) return;
     active?.link.removeAttribute("aria-current");
@@ -48,22 +50,20 @@ export function settingsNav(form) {
     section.article.scrollIntoView({ block: "start" });
   }
   function fromHash() {
-    const section = sections.find((s) => s.link.hash === location.hash);
+    if (location.pathname !== "/admin") return;
+    const hash = location.hash;
+    const section = sections.find((s) => s.link.hash === hash);
     if (section) navigate(section);
-    else schedule();
+    else {
+      if (previousHash && !hash) window.scrollTo(0, 0);
+      schedule();
+    }
+    previousHash = hash;
   }
   for (const section of sections)
-    section.link.addEventListener(
-      "click",
-      (e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-        e.preventDefault();
-        if (location.hash !== section.link.hash)
-          history.pushState(null, "", section.link.hash);
-        navigate(section);
-      },
-      { signal },
-    );
+    section.link.addEventListener("click", followLink, { signal });
+  window.addEventListener(routeEvent, fromHash, { signal });
+  window.addEventListener("popstate", fromHash, { signal });
   window.addEventListener("scroll", schedule, { signal, passive: true });
   window.addEventListener("resize", schedule, { signal });
   window.addEventListener("hashchange", fromHash, { signal });

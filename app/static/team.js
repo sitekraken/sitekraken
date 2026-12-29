@@ -5,6 +5,7 @@ import { esc } from "./charts.js";
 export async function team({ api, key, modal, panel, inviteHost }) {
   const endpoint = "team/" + key;
   const { members, pending, me } = await api(endpoint);
+  if (!panel.isConnected) return;
   const options = (role) =>
     ["viewer", "admin"]
       .map(
@@ -45,6 +46,7 @@ export async function team({ api, key, modal, panel, inviteHost }) {
     button.disabled = true;
     try {
       const { code } = await api(endpoint, "POST", Object.fromEntries(f));
+      if (!panel.isConnected) return;
       const link = location.origin + "/#invite=" + code;
       modal(
         "Invitation ready",

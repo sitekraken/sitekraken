@@ -9,10 +9,7 @@ import { modal, install } from "./dialogs.js";
 import { esc } from "../app/static/charts.js";
 import { toast } from "../app/static/forms.js";
 
-const settings = location.pathname === "/admin";
-const params = new URLSearchParams(location.search);
-const creating = settings && params.get("site") === "new";
-const invitation = new URLSearchParams(location.hash.slice(1)).get("invite");
+import { adminUrl, dashboardUrl, followLink, navigate, useLocation } from "./routes.js";
 
 function Live({ site }) {
   const [count, set] = useState();
@@ -56,74 +53,140 @@ function App() {
   const [policy, setPolicy] = useState(null);
   const [account, setAccount] = useState({});
   const [sites, setSites] = useState(null);
-  const [site, setSite] = useState("");
   const [error, setError] = useState("");
-  const config = sites?.[site],
-    admin = config?.role === "admin";
-  const dashboardHref = site ? "/?site=" + encodeURIComponent(site) : "/";
+  const url = useLocation();
+  const settings = url.pathname === "/admin";
+  const requested = url.searchParams.get("site");
+  const creating = settings && requested === "new";
+  const invitation = new URLSearchParams(url.hash.slice(1)).get("invite");
+  const saved = requested === "new" ? sessionStorage.getItem("sk-site") :
+    requested || sessionStorage.getItem("sk-site");
+  const site = sites && (Object.hasOwn(sites, saved) ? saved : Object.keys(sites)[0]);
+  const config = sites?.[site];
+  const admin = config?.role === "admin";
+  const dashboardHref = dashboardUrl(site);
+  const allowed = !settings || (creating ? account.owner : admin);
+  const ready = sites !== null;
+
   useLayoutEffect(() => {
     if (!account.theme) return;
     document.documentElement.dataset.theme = account.theme;
     sessionStorage.setItem("sk-theme", account.theme);
   }, [account.theme]);
-  async function enter(selected) {
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (!allowed) {
+      navigate(dashboardHref, { replace: true });
+      return;
+    }
+    if (site) sessionStorage.setItem("sk-site", site);
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [ready, allowed, settings, creating, site, dashboardHref]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [url.pathname, url.search, url.hash]);
+
+  useEffect(() => {
+    if (!admin || settings || url.searchParams.get("install") !== "1") return;
+    const next = new URL(location.href);
+    next.searchParams.delete("install");
+    navigate(next, { replace: true });
+    install(site);
+    toast("Website created");
+  }, [admin, settings, site, url.search]);
+
+  async function enter(selected, firstSetup = false) {
+    const credential = session.token;
+    const entry = new URL(location.href);
+    const invite = new URLSearchParams(entry.hash.slice(1)).get("invite");
     const profile = await api("account");
-    setAccount(profile);
-    if (selected) history.replaceState(null, "", "/");
-    if (invitation && location.hash) {
+    if (invite && !selected) {
       try {
-        selected = (await api("join", "POST", { code: invitation })).id;
-        history.replaceState(null, "", location.pathname);
+        selected = (await api("join", "POST", { code: invite })).id;
       } catch (e) {
+        if (credential !== session.token) return;
         modal("Invitation unavailable", "<p>" + esc(e.message) + "</p>");
       }
     }
     const configs = await api("sites");
-    const saved =
-      selected || params.get("site") || sessionStorage.getItem("sk-site");
-    const id = Object.hasOwn(configs, saved) ? saved : Object.keys(configs)[0];
-    if (
-      settings &&
-      (creating ? !profile.owner : configs[id]?.role !== "admin")
-    ) {
-      location.replace("/");
-      return;
+    if (credential !== session.token) return;
+    if (firstSetup) navigate(adminUrl("new"), { replace: true });
+    else if (selected) navigate(dashboardUrl(selected), { replace: true });
+    else if (invite) {
+      entry.hash = "";
+      entry.searchParams.delete("join");
+      navigate(entry, { replace: true });
     }
-    if (id) sessionStorage.setItem("sk-site", id);
-    setSite(id);
+    setAccount(profile);
     setSites(configs);
     setError("");
-    if (params.get("install") === "1" && configs[id]?.role === "admin") {
-      history.replaceState(null, "", "/");
-      install(id);
-      toast("Website created");
+  }
+
+  async function start() {
+    const credential = session.token;
+    setError("");
+    try {
+      if (credential) await enter();
+      else setPolicy(await api("registration"));
+    } catch (e) {
+      if (credential === session.token) setError(e.message);
     }
   }
+
+  function leave() {
+    session.clear();
+    delete document.documentElement.dataset.theme;
+    document.querySelector("dialog[open]")?.close();
+    setSites(null);
+    setAccount({});
+    setPolicy(null);
+    navigate("/", { replace: true });
+    start();
+  }
+
   useEffect(() => {
-    const start = session.token ? enter() : api("registration").then(setPolicy);
-    start.catch((e) => setError(e.message));
+    window.addEventListener("sk-session-expired", leave);
+    start();
+    return () => window.removeEventListener("sk-session-expired", leave);
   }, []);
+
   function select(id) {
-    if (id === "new") {
-      location.assign("/admin?site=new");
+    if (id === "new" || settings) {
+      navigate(adminUrl(id));
       return;
     }
-    sessionStorage.setItem("sk-site", id);
-    if (settings) location.assign("/admin?site=" + encodeURIComponent(id));
-    else {
-      setSite(id);
-      const url = new URL(location.href);
-      url.searchParams.delete("site");
-      history.replaceState(null, "", url);
+    const next = new URL(location.href);
+    if (!next.searchParams.has("site") && site) {
+      next.searchParams.set("site", site);
+      navigate(next, { replace: true });
     }
+    next.searchParams.set("site", id);
+    navigate(next);
   }
+
+  function siteCreated(id, value, active) {
+    setSites((current) => current && { ...current, [id]: value });
+    if (!active) return;
+    navigate(dashboardUrl(id), { replace: true });
+    install(id);
+    toast("Website created");
+  }
+
   async function signOut() {
+    const credential = session.token;
     try {
       await api("session", "DELETE");
+    } catch {
+      // Clear the local session even if the server is unavailable.
     } finally {
-      session.clear();
-      location.replace("/");
+      if (session.token === credential) leave();
     }
+  }
+
+  function followNav(event) {
+    if (followLink(event)) setMenuOpen(false);
   }
   if (!sites) {
     if (error)
@@ -131,7 +194,7 @@ function App() {
         <main className="auth-page">
           <section className="auth-card">
             <p role="alert">{error}</p>
-            <button className="black" onClick={() => location.reload()}>
+            <button className="black" onClick={start}>
               Try again
             </button>
           </section>
@@ -139,7 +202,7 @@ function App() {
       );
     if (policy)
       return (
-        <AuthPage policy={policy} invitation={invitation} onLogin={enter} />
+        <AuthPage key={invitation} policy={policy} invitation={invitation} onLogin={enter} />
       );
     return (
       <main className="auth-page" role="status">
@@ -147,6 +210,7 @@ function App() {
       </main>
     );
   }
+  if (!allowed) return null;
   return (
     <>
       <header
@@ -163,7 +227,7 @@ function App() {
         }}
       >
         <div className="wrap row">
-          <a href={dashboardHref} aria-label="SiteKraken dashboard">
+          <a href={dashboardHref} onClick={followNav} aria-label="SiteKraken dashboard">
             <strong>
               <img
                 className="brand-mark"
@@ -221,6 +285,7 @@ function App() {
           >
             <a
               href={dashboardHref}
+              onClick={followNav}
               aria-current={!settings ? "page" : undefined}
             >
               <img src="/chart-no-axes-combined.svg" alt="" />
@@ -230,7 +295,8 @@ function App() {
               <>
                 <a
                   id="settings"
-                  href={"/admin?site=" + encodeURIComponent(site)}
+                  href={adminUrl(site)}
+                  onClick={followNav}
                   aria-current={settings ? "page" : undefined}
                 >
                   <img src="/settings-2.svg" alt="" />
@@ -269,9 +335,12 @@ function App() {
       )}
       {settings ? (
         <Settings
+          key={creating ? "new" : site}
           id={creating ? "new" : site}
           config={creating ? undefined : config}
-          onSave={(value) => setSites({ ...sites, [site]: value })}
+          overviewHref={dashboardHref}
+          onCreate={siteCreated}
+          onSave={(value) => setSites((current) => current && { ...current, [site]: value })}
         />
       ) : config ? (
         <Dashboard site={site} config={config} loadReport={api} />

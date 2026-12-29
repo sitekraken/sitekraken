@@ -64,12 +64,19 @@ const assert = require("node:assert/strict");
         links.map((link) => link.hash),
       ),
     );
+    const pageStart = await p.evaluate(() => performance.timeOrigin);
     const admin = nav.getByRole("link", { name: "Admin", exact: true });
     const dashboard = nav.getByRole("link", { name: "Dashboard", exact: true });
     assert.equal(await admin.getAttribute("aria-current"), "page");
     await dashboard.click();
     await p.waitForURL(base + "/?site=" + id);
     assert.equal(await dashboard.getAttribute("aria-current"), "page");
+    await p.goBack();
+    await active("general");
+    await p.goForward();
+    await p.waitForURL(base + "/?site=" + id);
+    assert.equal(await p.evaluate(() => performance.timeOrigin), pageStart);
+
     await p.locator("#days + .picker").click();
     await p.getByRole("option", { name: "Today", exact: true }).click();
     await p.waitForURL(/days=1/);
@@ -79,6 +86,7 @@ const assert = require("node:assert/strict");
     await p.getByRole("button", { name: "Date range · Today" }).waitFor();
     await p.goto(base + "/?site=" + id);
     await p.getByRole("button", { name: "Date range · Today" }).waitFor();
+    const dashboardStart = await p.evaluate(() => performance.timeOrigin);
     const refreshReports = p.getByRole("button", { name: "Refresh reports" });
     assert.equal(await refreshReports.evaluate((button) => getComputedStyle(button).borderTopWidth), "0px");
     let release;
@@ -104,9 +112,25 @@ const assert = require("node:assert/strict");
       ),
       true,
     );
+    const instructions = originsLink.locator("..");
+    assert.match(await instructions.innerText(), /origin in Allowed origins, and click Save changes\./);
+    assert.equal(await instructions.locator("b").first().evaluate((field) => getComputedStyle(field).display), "inline");
     await originsLink.click();
     await p.waitForURL(base + "/admin?site=" + id + "#general");
     await active("general");
+    assert.equal(await p.evaluate(() => performance.timeOrigin), dashboardStart);
+    assert.equal(await installDialog.isVisible(), false);
+    await p.click('nav a[href="#feedback"]');
+    await active("feedback");
+    await nav.getByRole("button", { name: "Install", exact: true }).evaluate(
+      (button) => button.click(),
+    );
+    await originsLink.click();
+    await active("general");
+    await p.waitForFunction(() =>
+      document.querySelector("#general").getBoundingClientRect().top >= -5,
+    );
+
     await admin.click();
     await p.waitForURL(base + "/admin?site=" + id);
     await active("general");

@@ -15,6 +15,7 @@ const assert = require("node:assert/strict");
       if (r.url().endsWith("/api/sites/new")) saves.push(r.postDataJSON());
     });
     await p.goto(base);
+    const pageStart = await p.evaluate(() => performance.timeOrigin);
     const setup = (
       await (await p.request.get(base + "/api/registration")).json()
     ).setup;
@@ -86,6 +87,7 @@ const assert = require("node:assert/strict");
       );
       await next();
       await p.waitForSelector("#copy");
+      assert.equal(await p.evaluate(() => performance.timeOrigin), pageStart);
       assert.equal(await p.innerText(".toast"), "Website created");
       assert.match(
         await p.innerText("#content pre"),
@@ -97,7 +99,7 @@ const assert = require("node:assert/strict");
       assert.equal(config.cookies, !skip);
       assert.equal(config.rating_scale, 5);
       await p.click("#close");
-      await p.waitForSelector(".chart");
+      await p.waitForSelector('#reports[aria-busy="false"] svg.chart');
       assert.equal(await p.locator(".metric b").nth(1).innerText(), "—");
       await p
         .getByRole("button", { name: "About Bounce rate", exact: true })
@@ -162,10 +164,12 @@ const assert = require("node:assert/strict");
       0,
     );
     await guest.reload();
+    const guestStart = await guest.evaluate(() => performance.timeOrigin);
     await guest.getByRole("button", { name: "Account menu" }).click();
     await guest.click("#auth");
     await guest.getByRole("heading", { name: "Sign in" }).waitFor();
     assert.equal(await guest.locator("#reports").count(), 0);
+    assert.equal(await guest.evaluate(() => performance.timeOrigin), guestStart);
     console.log(
       "Team invitations, login-only mode and invitation signup verified",
     );

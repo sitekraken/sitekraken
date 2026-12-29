@@ -10,6 +10,22 @@ const person = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"
   <circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
 </svg>`;
 
+function MenuIcon({ children }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
 function editProfile(account, update) {
   modal(
     "Edit profile",
@@ -190,6 +206,9 @@ export function AccountMenu({ account, update, signOut }) {
             editProfile(account, update);
           }}
         >
+          <MenuIcon>
+            <path d="m15 5 4 4M4 20l1-5L16 4a2.8 2.8 0 0 1 4 4L9 19l-5 1Z" />
+          </MenuIcon>
           Edit profile
         </button>
         <button
@@ -197,11 +216,22 @@ export function AccountMenu({ account, update, signOut }) {
           aria-disabled={saving}
           onClick={() => !saving && switchTheme()}
         >
+          <MenuIcon>
+            {account.theme === "dark" ? (
+              <>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19" />
+              </>
+            ) : (
+              <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z" />
+            )}
+          </MenuIcon>
           {account.theme === "dark"
             ? "Switch to light mode"
             : "Switch to dark mode"}
         </button>
         <button type="button" id="auth" onClick={signOut}>
+          <img src="/log-out.svg" alt="" />
           Sign out
         </button>
       </div>

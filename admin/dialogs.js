@@ -1,6 +1,7 @@
 import { bindValidation, showFailure, toast } from "../app/static/forms.js";
 import { present } from "../app/static/modal.js";
 import { esc } from "../app/static/charts.js";
+import { adminUrl, followLink, navigate } from "./routes.js";
 import { enhance } from "../app/static/select.js";
 const $ = (s) => document.querySelector(s);
 const dialog = $("dialog"),
@@ -33,12 +34,16 @@ $("#close").onclick = () => dialog.close();
 
 export function install(site) {
   const tag = `<script defer src="${location.origin}/tracker.js" data-site="${site}"></script>`;
-  const adminUrl = "/admin?site=" + encodeURIComponent(site) + "#general";
+  const generalUrl = adminUrl(site) + "#general";
   modal(
     "Install SiteKraken",
-    `<pre>${esc(tag)}</pre><button class="black" id="copy">Copy script</button><p>In <a href="${adminUrl}" id="install-origins">Admin → General</a>, add your website’s origin to <strong>Allowed origins</strong> and save. Then paste this script inside the <code>&lt;head&gt;</code> of every page you want to track.</p><p>Use a public HTTPS address for production. Localhost only works on this computer.</p>`,
+    `<pre>${esc(tag)}</pre><button class="black" id="copy">Copy script</button><p>Open <a href="${generalUrl}" id="install-origins">Admin → General</a>, enter your website’s origin in <b>Allowed origins</b>, and click <b>Save changes</b>. Then paste the script into the <code>&lt;head&gt;</code> of each page you want to track.</p><p>Use a public HTTPS address for production. Localhost only works on this computer.</p>`,
   );
-  $("#install-origins").onclick = () => dialog.close();
+  $("#install-origins").onclick = (event) =>
+    followLink(event, (href) => {
+      dialog.close();
+      queueMicrotask(() => navigate(href));
+    });
   $("#copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(tag);

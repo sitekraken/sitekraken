@@ -29,8 +29,8 @@ export async function api(
   if (res.status === 204) return;
   if (res.status === 401 && session.token && credential === session.token) {
     session.clear();
-    location.replace("/");
     sessionStorage.setItem("sk-expired", "1");
+    window.dispatchEvent(new Event("sk-session-expired"));
     throw Error("Session expired.");
   }
   if (!res.ok) {
