@@ -8,8 +8,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 # GitHub Actions supplies this value. Local exports and forks stay untracked.
 official_pages = os.getenv("GITHUB_REPOSITORY", "").lower() == "sitekraken/sitekraken"
-tracker = '<script defer src="https://sitekraken.onrender.com/tracker.js" data-site="9ced097dc575e22a3f1a"></script>'
-notice = """This website uses SiteKraken at sitekraken.onrender.com to measure visits.
+tracker = '<script defer src="https://app.sitekraken.com/tracker.js" data-site="9ced097dc575e22a3f1a"></script>'
+tracked_pages = {"index.html", "about/index.html", "demo/index.html"}
+notice = """The marketing site and demo use SiteKraken at app.sitekraken.com to measure visits.
           When the consent banner is enabled, analytics starts after you accept.
           Accepting enables the site’s configured analytics features. Declining stores your choice and leaves tracking off. The sample dashboard and
           interactive previews use simulated data. Feedback submitted through
@@ -103,7 +104,8 @@ with ZipFile(root / "sitekraken-public.zip", "w", compression=ZIP_DEFLATED) as a
                 source.read_text(encoding="utf-8"),
             )
             if official_pages:
-                html = html.replace("</head>", f"  {tracker}\n  </head>", 1)
+                if name in tracked_pages:
+                    html = html.replace("</head>", f"  {tracker}\n  </head>", 1)
                 html = re.sub(
                     r"<!-- public-notice -->.*?<!-- /public-notice -->",
                     notice,

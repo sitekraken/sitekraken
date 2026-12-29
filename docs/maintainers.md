@@ -25,7 +25,7 @@ python3 scripts/export_public.py
 python3 -m http.server 9000 --bind 127.0.0.1 --directory public-site
 ```
 
-Visit http://127.0.0.1:9000/. The export includes the landing page, **/demo/** and **/docs/**. The demo generates sample data locally. The official sitekraken/sitekraken GitHub Pages build adds the SiteKraken tracker to every page and updates the privacy notice. Local exports and forks omit this tracker. Publish only `public-site/` or `sitekraken-public.zip` at a domain root. Use a subdomain such as `demo.example.org` to link from an existing site. Never publish the repository root or .env.
+Visit http://127.0.0.1:9000/. The export includes the landing page, **/demo/**, and **/docs/**. The demo generates sample data locally. The official sitekraken/sitekraken GitHub Pages build adds the tracker from `app.sitekraken.com` to the marketing pages and demo, and updates the privacy notice. Local exports and forks omit this tracker. Publish only `public-site/` or `sitekraken-public.zip` at a domain root. Use a subdomain such as `demo.example.org` to link from an existing site. Never publish the repository root or .env.
 
 | Host | Deployment |
 | --- | --- |
