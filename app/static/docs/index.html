@@ -12,16 +12,9 @@
   <body class="docs-page">
     <header data-site-menu>
       <nav class="site-nav" aria-label="Main">
-        <a class="lock" href="/about/"
+        <a class="lock" href="/"
           ><img src="/logos/kraken-small.svg" alt="" width="35" /><span class="wordmark">SiteKraken</span></a
         >
-        <a class="site-docs-link" href="/docs/" aria-current="page" data-mobile-nav>
-          Docs
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h15m-6-6 6 6-6 6" />
-          </svg>
-        </a
-        ><a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
         <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav>
           <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/>
@@ -32,6 +25,13 @@
           </svg>
           <span class="theme-label">Switch to dark mode</span>
         </button>
+        <a class="site-docs-link" href="/docs/" aria-current="page" data-mobile-nav>
+          Docs
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12h15m-6-6 6 6-6 6" />
+          </svg>
+        </a
+        ><a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
         <button
           type="button"
           class="mobile-nav-toggle"
@@ -100,8 +100,9 @@ docker compose ps</pre>
           automatically.
         </p>
         <p>
-          On phones, open <b>Menu</b> for Install and Settings. Use the profile
-          icon on any screen to change your display name or photo, switch
+          On phones, open <b>Menu</b> for Dashboard, Admin, and Install.
+          Select <b>Admin</b> to open the Admin page at <code>/admin</code>.
+          Use the profile icon on any screen to change your display name or photo, switch
           between light and dark mode, or sign out.
           Select the SiteKraken logo while signed in to return to the dashboard
           for your current website.
@@ -131,6 +132,15 @@ docker compose ps</pre>
           console access and registration, protect secrets, and configure backups
           before exposing your server. The demo dashboard displays sample data.
         </p>
+        <h3 id="data-retention">Data retention</h3>
+        <p>
+          Under <b>Admin → General</b>, choose the default, a custom number of
+          UTC calendar days, or indefinite storage. The default keeps detailed
+          analytics for 90 days and daily page-view totals for 24 months.
+          A custom period applies to both. The hourly cleanup removes old
+          analytics, widget activity, and feedback. Dashboard date ranges stay
+          the same regardless of storage duration.
+        </p>
         <h2 id="privacy">Cookies and privacy</h2>
         <p>
           Cookie recognition and journeys start off. In
@@ -152,7 +162,7 @@ docker compose ps</pre>
           Bounce rate uses a random visit ID in session storage, even with
           cookies off. It resets after 30 minutes away from the tab. The ID
           links only the visit start and first engagement signal. Raw signals
-          follow the 90-day event retention period. When consent is required,
+          follow your site’s detailed analytics retention policy. When consent is required,
           measurement waits for approval. Browsers blocking session storage are
           excluded.
         </p>
@@ -245,58 +255,43 @@ docker compose ps</pre>
           <code>Authorization: Bearer &lt;MCP_TOKEN&gt;</code>. The tools expose
           aggregate reports and site names.
         </p>
-        <h3 id="mcp-oauth">Configure OAuth for MCP</h3>
-        <p>
-          As the server owner, open <b>Settings → MCP connection</b> and
-          select <b>Configure OAuth</b>. Save the form to switch the gateway to
-          OAuth for all MCP-enabled sites. The change takes effect immediately.
-        </p>
-        <ul>
-          <li>Enter your provider’s HTTPS issuer URL.</li>
-          <li>
-            Enter your public HTTPS MCP URL ending in <code>/bridge/mcp</code>.
-            The provider must include this exact URL in the token audience.
-          </li>
-          <li>Enter the provider’s public HTTPS token introspection URL.</li>
-          <li>Enter the confidential introspection client ID and secret.</li>
-          <li>
-            Set one required scope, such as <code>analytics:read</code>. Grant
-            it only to identities that should have access to every MCP-enabled site.
-          </li>
-        </ul>
-        <p>
-          The dashboard write encrypts the secret using a key derived from
-          <code>MCP_BACKEND_SECRET</code>. If you rotate that deployment secret,
-          enter the OAuth client secret again. Removing dashboard OAuth restores
-          your deployment’s OAuth environment settings, or shared-token mode
-          if no issuer is configured.
-        </p>
-        <p>
-          Your provider and MCP client must support OAuth discovery and resource
-          audiences. Register the MCP client with your provider if it requires
-          pre-registration. The provider must support token introspection using
-          HTTP Basic client authentication and return the token’s audience and
-          scope.
-        </p>
         <h2 id="ai-setup">Connect an AI assistant</h2>
         <p>
-          Use an MCP client that supports Streamable HTTP and your server’s
-          authentication mode. You ask questions inside your assistant.
-          SiteKraken does not need your AI provider’s API key.
+          SiteKraken serves read-only MCP tools over Streamable HTTP at
+          <code>/bridge/mcp</code>. Ask questions in Codex or another compatible
+          MCP client.
+        </p>
+        <h3 id="mcp-oauth">Connect Codex with SiteKraken OAuth</h3>
+        <ol>
+          <li>
+            Under <b>Admin → MCP</b>, enable read-only access for the website,
+            save, and copy its server URL.
+          </li>
+          <li>
+            In Codex, add an MCP server with that URL and sign in when prompted.
+            For local Docker, the equivalent terminal commands are below.
+          </li>
+          <li>
+            Sign in with your SiteKraken account, choose the website, and allow
+            access. The grant covers that website’s aggregate reports.
+          </li>
+        </ol>
+        <pre>codex mcp add sitekraken --url http://127.0.0.1:8140/bridge/mcp
+codex mcp login sitekraken</pre>
+        <p>
+          For a hosted instance, set <code>MCP_PUBLIC_ORIGIN</code> to its public
+          HTTPS origin, such as <code>https://app.example.com</code>. Render uses
+          its service URL by default. Set the origin explicitly when using a
+          custom domain. OAuth clients register automatically with loopback
+          callbacks. Site admins can revoke a connection under <b>Admin → MCP</b>.
+          Access tokens expire after 15 minutes. Connections require fresh approval
+          after 30 days.
         </p>
         <p>
-          As a site admin, open <b>Settings → MCP connection</b>, enable
-          read-only access, and save. The connection panel shows the endpoint
-          and authentication mode. Credentials authorized for that endpoint can
-          read aggregate reports for every MCP-enabled site.
-        </p>
-        <h3>Connect with OAuth</h3>
-        <p>
-          After the operator <a href="#mcp-oauth">configures OAuth</a>, add the
-          HTTPS endpoint shown in Settings to your MCP client and follow its
-          provider sign-in prompt. If your provider requires client
-          registration, configure the MCP client using the provider’s
-          instructions.
+          Upgrades from external-provider OAuth require clients to sign in again
+          using SiteKraken OAuth. Remove any old provider settings from the
+          deployment. When switching a Codex configuration from a shared token
+          to OAuth, remove its <code>bearer_token_env_var</code> entry first.
         </p>
         <h3>Connect with a shared token</h3>
         <ol>
@@ -358,8 +353,9 @@ docker compose up -d --build</pre>
         <p>
           In the admin dashboard, click the Overview heading to switch between
           Overview, Feedback, Consent, Accessibility, Journeys, and Traffic
-          history. Select 7, 30, or 90 days for detailed reports. Reports use UTC
-          and include today. Click the information icon beside a report for its
+          history. Choose Today, Last 7 days, Last 30 days, or Last 90 days for
+          detailed reports. SiteKraken remembers your date range in this browser.
+          Reports use UTC and include today. Click the information icon beside a report for its
           definition and select <b>Learn more</b> to open the relevant entry
           below. Some reports appear only when the relevant module has data.
         </p>
@@ -518,11 +514,13 @@ docker compose up -d --build</pre>
           </li>
           <li>
             Optional MCP runs privately from the same image using the mcp
-            command in compose.yaml. Set API_HOST, MCP_TOKEN and
-            MCP_BACKEND_SECRET. Route trusted clients through a protected
-            gateway that rewrites /bridge/mcp to /mcp. For OAuth, also forward
-            /.well-known/oauth-protected-resource/bridge/mcp to the MCP service
-            without rewriting its path.
+            command in compose.yaml. Set API_HOST and the same
+            MCP_BACKEND_SECRET and MCP_PUBLIC_ORIGIN on the relevant services.
+            Route /bridge/mcp to /mcp on the MCP service. Forward
+            /.well-known/oauth-authorization-server,
+            /.well-known/oauth-protected-resource/bridge/mcp, /authorize,
+            /register, /token, /revoke, and /mcp-consent to the API at their
+            original paths. MCP_TOKEN is optional for shared-token clients.
           </li>
         </ol>
         <h3>Public tracking paths</h3>

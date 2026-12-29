@@ -27,8 +27,88 @@ const assert = require("node:assert/strict");
       sessionStorage.setItem("sk-session", token);
     }, token);
     await p.goto(base + "/settings?site=" + id);
+    await p.waitForURL(base + "/admin?site=" + id);
     const active = (key) =>
       p.waitForSelector('nav a[aria-current="location"][href="#' + key + '"]');
+    await active("general");
+    const nav = p.getByRole("navigation", { name: "Dashboard navigation" });
+    assert.deepEqual(
+      (await nav.locator(":scope > a, :scope > button").allTextContents()).map(
+        (text) => text.trim(),
+      ),
+      ["Dashboard", "Admin", "Install"],
+    );
+    await p.getByRole("heading", { name: "Admin", exact: true }).waitFor();
+    const sidebar = p.getByRole("navigation", { name: "Admin sections" });
+    assert.deepEqual(
+      (await sidebar.locator(":scope > a, :scope > h2").allTextContents()).map(
+        (text) => text.trim(),
+      ),
+      [
+        "General",
+        "MCP",
+        "Team",
+        "Privacy",
+        "Widgets",
+        "Cookie banner",
+        "Accessibility",
+        "Feedback",
+        "Alert banner",
+      ],
+    );
+    assert.deepEqual(
+      await p.locator("#siteForm article").evaluateAll((articles) =>
+        articles.map((article) => "#" + article.id),
+      ),
+      await sidebar.locator("a").evaluateAll((links) =>
+        links.map((link) => link.hash),
+      ),
+    );
+    const admin = nav.getByRole("link", { name: "Admin", exact: true });
+    const dashboard = nav.getByRole("link", { name: "Dashboard", exact: true });
+    assert.equal(await admin.getAttribute("aria-current"), "page");
+    await dashboard.click();
+    await p.waitForURL(base + "/?site=" + id);
+    assert.equal(await dashboard.getAttribute("aria-current"), "page");
+    await p.locator("#days + .picker").click();
+    await p.getByRole("option", { name: "Today", exact: true }).click();
+    await p.waitForURL(/days=1/);
+    await p.waitForSelector('#reports[aria-busy="false"] svg.chart');
+    assert.equal(await p.locator("#reports svg.chart").evaluate((el) => el.outerHTML.includes("NaN")), false);
+    await p.reload();
+    await p.getByRole("button", { name: "Date range · Today" }).waitFor();
+    await p.goto(base + "/?site=" + id);
+    await p.getByRole("button", { name: "Date range · Today" }).waitFor();
+    const refreshReports = p.getByRole("button", { name: "Refresh reports" });
+    assert.equal(await refreshReports.evaluate((button) => getComputedStyle(button).borderTopWidth), "0px");
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    await p.waitForSelector('#reports[aria-busy="false"]');
+    await p.route("**/api/report/**", async (route) => {
+      await pending;
+      await route.continue();
+    }, { times: 1 });
+    await refreshReports.click();
+    await p.waitForSelector('#reports[aria-busy="true"] .report-skeleton');
+    await p.locator("#reports h2").filter({ hasText: /^Top pages/ }).waitFor();
+    release();
+    await p.waitForSelector('#reports[aria-busy="false"]');
+    await nav.getByRole("button", { name: "Install", exact: true }).click();
+    const installDialog = p.getByRole("dialog", { name: "Install SiteKraken" });
+    const originsLink = installDialog.getByRole("link", {
+      name: "Admin → General",
+    });
+    assert.equal(
+      await originsLink.evaluate((link) =>
+        link.closest("p").previousElementSibling.matches("#copy"),
+      ),
+      true,
+    );
+    await originsLink.click();
+    await p.waitForURL(base + "/admin?site=" + id + "#general");
+    await active("general");
+    await admin.click();
+    await p.waitForURL(base + "/admin?site=" + id);
     await active("general");
     const bannerStatus = p
       .locator("#banner .settings-heading")
@@ -36,10 +116,14 @@ const assert = require("node:assert/strict");
     const consent = p.getByRole("switch", {
       name: "Require consent before tracking",
     });
+    const save = p.getByRole("button", { name: "Save changes", exact: true });
+    assert.equal(await save.isVisible(), false);
     assert.equal(await bannerStatus.innerText(), "Disabled");
     await consent.check();
+    await save.waitFor();
     assert.equal(await bannerStatus.innerText(), "Enabled");
     await consent.uncheck();
+    await save.waitFor({ state: "hidden" });
     assert.equal(await bannerStatus.innerText(), "Disabled");
     await consent.check();
     assert.equal(
@@ -48,6 +132,14 @@ const assert = require("node:assert/strict");
     );
     for (const width of [1280, 390]) {
       await p.setViewportSize({ width, height: 780 });
+      if (width === 390) {
+        await p.getByRole("button", { name: "Menu", exact: true }).click();
+        assert.equal(await dashboard.isVisible(), true);
+        assert.equal(await admin.isVisible(), true);
+        await nav.getByRole("button", { name: "Install", exact: true }).click();
+        await p.getByRole("dialog", { name: "Install SiteKraken" }).waitFor();
+        await p.keyboard.press("Escape");
+      }
       for (const section of ["feedback", "connection", "team", "general"]) {
         await p.click('nav a[href="#' + section + '"]');
         await active(section);
@@ -104,12 +196,17 @@ const assert = require("node:assert/strict");
     await drop("image/png");
     await p.getByText("dropped.png").waitFor();
     await p.click(".savebar .black");
-    await p.getByText("Settings saved").waitFor();
+    await p.getByText("Changes saved").waitFor();
+    await save.waitFor({ state: "hidden" });
     await p.reload();
     await p.waitForSelector("#team .member");
     assert.equal(await bannerStatus.innerText(), "Enabled");
     assert.equal(await p.locator('.appearance img[src^="data:"]').count(), 2);
+    await p.click("#team button.black");
+    await p.waitForSelector('#team input[aria-invalid="true"]');
+    assert.equal(await save.isVisible(), false);
     await p.click("#feedback .reset-icon");
+    await save.waitFor();
     assert.equal(await p.locator('.appearance img[src^="data:"]').count(), 1);
     await p.fill("#team input[type=email]", randomUUID() + "@example.org");
     await p.click("#team button.black");
@@ -123,37 +220,22 @@ const assert = require("node:assert/strict");
     assert.equal(await p.innerText("#team [data-invite] + .picker"), "Admin");
     await p.click("#team [data-revoke]");
     await p.getByText("Invitation revoked").waitFor();
-    await p
-      .getByRole("button", { name: "Configure OAuth", exact: true })
-      .click();
-    const oauth = p.locator("#mcp-oauth-form");
-    await oauth.locator('[name="issuer"]').fill("https://id.example.org");
-    await oauth
-      .locator('[name="resource"]')
-      .fill("https://sk.example.org/bridge/mcp");
-    await oauth
-      .locator('[name="introspection_url"]')
-      .fill("https://id.example.org/introspect");
-    await oauth.locator('[name="client_id"]').fill("test-client");
-    await oauth.locator('[name="client_secret"]').fill(randomUUID());
-    await oauth.getByRole("button", { name: "Save OAuth settings" }).click();
-    await p.getByText("MCP OAuth settings saved").waitFor();
+    await p.getByRole("link", { name: "Connect Codex with OAuth" }).waitFor();
+    await p.locator('[name="retention_mode"] + .picker').click();
+    await p.getByRole("option", { name: "Custom retention period" }).click();
+    const retention = p.getByLabel("Retention period in days");
+    await retention.fill("45");
+    await save.click();
+    await p.getByText("Changes saved").waitFor();
     await p.reload();
-    await p.getByRole("button", { name: "Edit OAuth settings" }).click();
-    assert.equal(
-      await oauth.locator('[name="issuer"]').inputValue(),
-      "https://id.example.org",
-    );
-    assert.equal(
-      await oauth.locator('[name="client_secret"]').inputValue(),
-      "",
-    );
-    await p.click("#close");
-    await p
-      .getByRole("button", { name: "Remove OAuth settings", exact: true })
-      .click();
-    await p.locator("#remove-oauth-form button").click();
-    await p.getByText("MCP OAuth settings removed").waitFor();
+    assert.equal(await retention.inputValue(), "45");
+    await p.locator('[name="retention_mode"] + .picker').click();
+    await p.getByRole("option", { name: "Keep data indefinitely" }).click();
+    await save.click();
+    await p.getByText("Changes saved").waitFor();
+    await p.reload();
+    await p.getByRole("button", { name: /Keep data indefinitely/ }).waitFor();
+    assert.equal(await retention.isVisible(), false);
     const accountMenu = p.getByRole("button", {
       name: "Account menu",
       exact: true,

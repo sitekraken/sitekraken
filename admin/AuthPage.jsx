@@ -38,7 +38,7 @@ export function AuthPage({ policy, invitation, onLogin }) {
         "",
       );
       sessionStorage.setItem("sk-session", result.token);
-      if (setup) location.replace("/settings?site=new");
+      if (setup) location.replace("/admin?site=new");
       else await onLogin(result.site);
     } catch (error) {
       if (form.current) showFailure(error, form.current, status.current);

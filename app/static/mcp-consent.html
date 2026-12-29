@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Connect an MCP client · SiteKraken</title>
+  <link rel="icon" href="/logos/kraken-small.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/mcp-consent.js"></script>
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <h1>Connect to SiteKraken</h1>
+    <p id="connection-description">Sign in to choose a website to share.</p>
+    <form id="login" hidden>
+      <label>Email address <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="black">Sign in</button>
+    </form>
+    <form id="approve" hidden>
+      <label>Website <select name="site" required></select></label>
+      <button class="black" value="approve">Allow read-only access</button>
+      <button value="deny" formnovalidate>Deny</button>
+    </form>
+    <p id="connection-status" role="alert"></p>
+  </main>
+</body>
+</html>

@@ -350,7 +350,7 @@ export function chart(data, n, width) {
   const top = Math.max(4, ...points.map((x) => x.views)),
     step = 10 ** Math.floor(Math.log10(top / 4));
   const max = 4 * step * Math.ceil(top / 4 / step);
-  const x = (i) => 48 + ((w - 94) * i) / (n - 1),
+  const x = (i) => n === 1 ? (48 + w - 46) / 2 : 48 + ((w - 94) * i) / (n - 1),
     y = (v) => h - (h * v) / max;
   const line = (k) =>
     points.map((p, i) => (i ? "L" : "M") + x(i) + " " + y(p[k])).join(" ");
@@ -371,11 +371,13 @@ export function chart(data, n, width) {
   <svg class="chart" viewBox="0 -10 ${w} 264" role="img" aria-label="Daily page views${bounce ? " and bounce rate" : ""}">
   <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="var(--views)" stop-opacity=".2"/><stop offset="1" stop-color="var(--views)" stop-opacity="0"/></linearGradient></defs>
   ${[0, 1, 2, 3, 4].map((i) => `<path stroke="var(--rule, #e6e6e6)" stroke-dasharray="4 4" d="M48 ${(h * i) / 4}H${w - 46}"/><text y="${(h * i) / 4 + 4}">${fmt((max * (4 - i)) / 4)}</text>`).join("")}
-  <path fill="url(#shade)" d="${line("views")} V220 H48Z"/>
-  <path d="${line("views")}" fill="none" stroke="var(--views)" stroke-width="2.5" stroke-linejoin="round"/>
+  ${n === 1
+    ? `<circle cx="${x(0)}" cy="${y(points[0].views)}" r="4" fill="var(--views)"/>`
+    : `<path fill="url(#shade)" d="${line("views")} V220 H48Z"/>
+       <path d="${line("views")}" fill="none" stroke="var(--views)" stroke-width="2.5" stroke-linejoin="round"/>`}
   ${bounce}
   ${Array.from({ length: labels }, (_, j) =>
-    Math.round((j * (n - 1)) / (labels - 1)),
+    Math.round((j * (n - 1)) / Math.max(1, labels - 1)),
   )
     .map(
       (i) =>

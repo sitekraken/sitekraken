@@ -67,9 +67,9 @@ export function Info({ title }) {
   );
 }
 
-function Card({ title, children }) {
+function Card({ title, children, wide = true }) {
   return (
-    <article className="wide">
+    <article className={wide ? "wide" : undefined}>
       <h2>
         {title} <Info title={title} />
       </h2>
@@ -212,7 +212,7 @@ function Content({ view, data, days, config }) {
     ) : (
       <article className="wide">
         <p>
-          Visitor journeys are off. A site admin can enable them in Settings →
+          Visitor journeys are off. A site admin can enable them in Admin →
           Privacy.
         </p>
       </article>
@@ -324,9 +324,63 @@ const views = {
   journeys: "Journeys",
   history: "Traffic history",
 };
+const reportPanels = {
+  overview: [
+    ["Top pages"], ["Referrers"], ["Visitor locations", false, "map"], ["Countries"],
+    ["Activity by hour"], ["Devices"], ["Bounce rate by landing page", true],
+    ["Link & button clicks", true],
+  ],
+  feedback: [["Latest feedback", true], ["Feedback interactions", true]],
+  consent: [["Consent choices", true]],
+  accessibility: [["Accessibility interactions", true], ["Accessibility preferences", true]],
+  journeys: [
+    ["Page flow", true, "chart"], ["Most viewed sections"], ["Clicks in journeys"],
+    ["Scroll milestones", true], ["Recent journeys", true],
+  ],
+  history: [["Traffic history", true]],
+};
+
+function ReportSkeleton({ shape }) {
+  return (
+    <div className={"report-skeleton " + shape} aria-hidden="true">
+      {[0, 1, 2, 3].map((index) => <span key={index} />)}
+    </div>
+  );
+}
+
+function ReportShell({ view, busy }) {
+  return (
+    <>
+      {view === "overview" && (
+        <article className="hero wide">
+          <div className="metrics">
+            {["Page views", "Bounce rate", "Distinct pages", "Countries"].map((title) => (
+              <div className="metric" key={title}>
+                <span>{title}</span>
+                {busy && <b className="metric-skeleton" aria-hidden="true" />}
+              </div>
+            ))}
+          </div>
+          <div className="trend">Traffic over time</div>
+          <div className="plot">{busy && <ReportSkeleton shape="chart" />}</div>
+        </article>
+      )}
+      {reportPanels[view].map(([title, wide = false, shape = "rows"]) => (
+        <Card key={title} title={title} wide={wide}>
+          {busy && <ReportSkeleton shape={shape} />}
+        </Card>
+      ))}
+    </>
+  );
+}
+
+const dateRanges = { 1: "Today", 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days" };
+const datePreference = "sk-report-days";
 function selectedDays() {
-  const value = Number(new URLSearchParams(location.search).get("days"));
-  return [7, 30, 90].includes(value) ? value : 30;
+  const requested = new URLSearchParams(location.search).get("days");
+  if (Object.hasOwn(dateRanges, requested)) return Number(requested);
+  const saved = localStorage.getItem(datePreference);
+  return Object.hasOwn(dateRanges, saved) ? Number(saved) : 30;
 }
 function current() {
   const key = new URLSearchParams(location.search).get("report");
@@ -366,6 +420,7 @@ export function Dashboard({ site, config, loadReport }) {
       active = false;
     };
   }, [query, refresh, loadReport]);
+  const busy = result.query !== query;
   function change(next) {
     const url = new URL(location.href);
     if (next === "overview") url.searchParams.delete("report");
@@ -412,33 +467,32 @@ export function Dashboard({ site, config, loadReport }) {
               value={days}
               onChange={(v) => {
                 const url = new URL(location.href);
+                localStorage.setItem(datePreference, v);
                 url.searchParams.set("days", v);
                 history.replaceState(null, "", url);
                 setDays(Number(v));
               }}
             >
-              {[7, 30, 90].map((n) => (
+              {Object.entries(dateRanges).map(([n, label]) => (
                 <option key={n} value={n}>
-                  Last {n} days
+                  {label}
                 </option>
               ))}
             </Picker>
           </label>
         )}
       </div>
-      <div id="reports">
-        {result.query !== query ? (
-          <p role="status">Loading…</p>
-        ) : result.error ? (
-          <p role="alert">{result.error}</p>
+      {!busy && result.error && <p role="alert">{result.error}</p>}
+      <div id="reports" aria-busy={busy}>
+        {busy || result.error ? (
+          <ReportShell view={view} busy={busy} />
         ) : (
           <Content view={view} data={result.data} days={days} config={config} />
         )}
       </div>
       <footer>
         <a href={asset("about/")}>SiteKraken</a> ·{" "}
-        <a href={asset("docs/")}>Documentation</a> · UTC · 90 days of detail ·
-        24 months of daily views
+        <a href={asset("docs/")}>Documentation</a> · UTC
       </footer>
     </main>
   );

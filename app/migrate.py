@@ -3,7 +3,7 @@
 import asyncio
 import os
 
-from . import store
+from . import retention, store
 from .store import sql
 
 TABLES = {
@@ -45,7 +45,27 @@ async def migrate():
             singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
             owner bigint REFERENCES accounts(id));
         ALTER TABLE server_settings DROP COLUMN IF EXISTS public_registration;
-        ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS mcp_oauth jsonb;
+        CREATE TABLE IF NOT EXISTS mcp_clients (
+            id text PRIMARY KEY, config jsonb NOT NULL,
+            expires timestamptz NOT NULL DEFAULT now()+interval '180 days'
+        );
+        CREATE TABLE IF NOT EXISTS mcp_grants (
+            id bigserial PRIMARY KEY, client text NOT NULL REFERENCES mcp_clients(id) ON DELETE CASCADE,
+            site text NOT NULL, account bigint NOT NULL, audience text NOT NULL,
+            access_digest text UNIQUE NOT NULL, refresh_digest text UNIQUE NOT NULL,
+            created timestamptz NOT NULL DEFAULT now(),
+            access_until timestamptz NOT NULL DEFAULT now()+interval '15 minutes',
+            refresh_until timestamptz NOT NULL DEFAULT now()+interval '30 days',
+            UNIQUE(client,site,account),
+            FOREIGN KEY(site,account) REFERENCES members(site,account) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS mcp_grants_by_site ON mcp_grants(site);
+        CREATE INDEX IF NOT EXISTS mcp_clients_expiry ON mcp_clients(expires);
+        CREATE TABLE IF NOT EXISTS mcp_used_refresh (
+            digest text PRIMARY KEY,
+            grant_id bigint NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS mcp_used_refresh_by_grant ON mcp_used_refresh(grant_id);
         INSERT INTO server_settings DEFAULT VALUES ON CONFLICT DO NOTHING;
         DROP TABLE IF EXISTS bootstrap;
         DELETE FROM invites WHERE expires<=now();
@@ -75,7 +95,7 @@ async def migrate():
             path String, ref String, device LowCardinality(String),
             country LowCardinality(String), visitor String, message String, rating UInt8
         ) ENGINE=MergeTree PARTITION BY toYYYYMM(ts) ORDER BY (site,ts)
-        TTL ts + INTERVAL 90 DAY DELETE""")
+""")
         await sql(
             "ALTER TABLE events MODIFY SETTING non_replicated_deduplication_window=10000"
         )
@@ -91,7 +111,7 @@ async def migrate():
             for name, (fields, sort, query) in TABLES.items():
                 await sql(f"""CREATE TABLE IF NOT EXISTS {name} (site String, ts DateTime('UTC'),{fields})
                 ENGINE=AggregatingMergeTree PARTITION BY toYYYYMM(ts) ORDER BY ({sort})
-                TTL ts + INTERVAL 90 DAY DELETE SETTINGS non_replicated_deduplication_window=10000""")
+                SETTINGS non_replicated_deduplication_window=10000""")
                 # Only derived tables are rebuilt if initial backfill was interrupted.
                 await sql(f"TRUNCATE TABLE {name}")
                 select = (
@@ -109,7 +129,7 @@ async def migrate():
                 path String, target String, destination String, n SimpleAggregateFunction(sum, UInt64)
                 ) ENGINE=AggregatingMergeTree PARTITION BY toYYYYMM(ts)
                 ORDER BY (site,ts,kind,path,target,destination)
-                TTL ts + INTERVAL 90 DAY DELETE SETTINGS non_replicated_deduplication_window=10000""")
+                SETTINGS non_replicated_deduplication_window=10000""")
             query = """SELECT site,bucket AS ts,kind,path,target,destination,n FROM (
                 SELECT site,toStartOfDay(ts) AS bucket,kind,path,target,destination,count() n
                 FROM events WHERE kind IN ('button','link')
@@ -126,7 +146,7 @@ async def migrate():
             await sql("""CREATE TABLE IF NOT EXISTS daily_views (
                 site String, day Date, views UInt64
                 ) ENGINE=SummingMergeTree PARTITION BY toYYYYMM(day)
-                ORDER BY (site,day) TTL day + INTERVAL 24 MONTH DELETE
+                ORDER BY (site,day)
                 SETTINGS non_replicated_deduplication_window=10000""")
             await sql("TRUNCATE TABLE daily_views")
             await sql(
@@ -138,6 +158,17 @@ async def migrate():
                 SELECT site,toDate(ts) AS day,count() AS views FROM events
                 WHERE kind='view' GROUP BY site,day""")
             await db.execute("INSERT INTO migrations VALUES('daily-views-v1')")
+        if not await db.fetchval("SELECT 1 FROM migrations WHERE id='site-retention-v1'"):
+            for table in retention.tables:
+                result = await sql(
+                    """SELECT count() FROM system.tables WHERE database=currentDatabase()
+                       AND name={table:String} AND position(create_table_query,'TTL')>0""",
+                    param_table=table,
+                )
+                if int(result.text):
+                    await sql(f"ALTER TABLE {table} REMOVE TTL")
+            await db.execute("INSERT INTO migrations VALUES('site-retention-v1')")
+
     await store.close()
 
 

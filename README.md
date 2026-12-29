@@ -90,7 +90,7 @@ Keep the dashboard, registration, admin API and MCP server private. Registration
 
 Visit your website, then open the dashboard. **Live viewers** updates every 10 seconds and counts active tabs. Refresh the reports after a few seconds to see page views.
 
-Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic history** keeps daily page-view totals for 24 months.
+Click **Overview** to switch reports. Detailed reports offer Today and 7-, 30-, and 90-day ranges. **Traffic history** shows daily totals for up to 24 months. Set a per-site storage policy under **Admin → General**.
 
 | If you see this | Check this first |
 | --- | --- |
@@ -108,7 +108,7 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 - **Alert banner** displays a full-width announcement with independently saved Info, Warning, and Alert styling.
 - **Journeys → Page flow** shows page transitions as a scrollable diagram when journeys are enabled.
 - **Settings → Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days. Change a member’s role before or after they join using the dropdown beside their email.
-- **MCP** lets a compatible AI assistant read aggregate reports. Use a shared token or configure OAuth as the server owner under **Settings → MCP connection**. Authorized credentials can read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
+- **MCP** lets a compatible AI assistant read aggregate reports. Enable access under **Admin → MCP**, then connect Codex and approve one site using your SiteKraken account. For hosted instances, set the public HTTPS origin with `MCP_PUBLIC_ORIGIN`. A legacy shared token can still read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
 
 See [tracking and privacy](docs/tracking.md) for more on cookies, clicks, and single-page apps.
 
@@ -134,6 +134,7 @@ git pull --ff-only
 docker compose build
 docker compose stop worker
 docker compose up -d --no-build --wait
+docker compose restart gateway
 docker compose ps
 ```
 

@@ -75,9 +75,7 @@ services:
     <<: *app
     environment:
       <<: *credentials
-      MCP_OAUTH_ISSUER: ${MCP_OAUTH_ISSUER:-}
-      MCP_OAUTH_RESOURCE: ${MCP_OAUTH_RESOURCE:-}
-      MCP_OAUTH_SCOPE: ${MCP_OAUTH_SCOPE:-analytics:read}
+      MCP_PUBLIC_ORIGIN: ${MCP_PUBLIC_ORIGIN:-http://127.0.0.1:${SITE_PORT:-8140}}
       MCP_BACKEND_SECRET: ${MCP_BACKEND_SECRET:?}
       REGISTRATION_KEY: ${REGISTRATION_KEY:-}
       QUEUE_CAPACITY: ${QUEUE_CAPACITY:-200000}
@@ -96,13 +94,8 @@ services:
     environment:
       MCP_BACKEND_SECRET: ${MCP_BACKEND_SECRET:?}
       MCP_TOKEN: ${MCP_TOKEN:-}
-      MCP_OAUTH_ISSUER: ${MCP_OAUTH_ISSUER:-}
-      MCP_OAUTH_RESOURCE: ${MCP_OAUTH_RESOURCE:-}
-      MCP_OAUTH_SCOPE: ${MCP_OAUTH_SCOPE:-analytics:read}
-      MCP_OAUTH_INTROSPECTION_URL: ${MCP_OAUTH_INTROSPECTION_URL:-}
-      MCP_OAUTH_CLIENT_ID: ${MCP_OAUTH_CLIENT_ID:-}
-      MCP_OAUTH_CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:-}
-    networks: [private, mcp-egress]
+      MCP_PUBLIC_ORIGIN: ${MCP_PUBLIC_ORIGIN:-http://127.0.0.1:${SITE_PORT:-8140}}
+    networks: [private]
     restart: unless-stopped
     depends_on:
       api: {condition: service_healthy}
@@ -127,7 +120,6 @@ services:
     depends_on:
       api: {condition: service_healthy}
 networks:
-  mcp-egress: {}
   private:
     internal: true
 volumes:

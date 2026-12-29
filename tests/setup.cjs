@@ -32,7 +32,7 @@ const assert = require("node:assert/strict");
     await p.fill("[name=password]", password);
     await p.click(".auth-card form button.black");
     if (setup) {
-      await p.waitForURL(base + "/settings?site=new");
+      await p.waitForURL(base + "/admin?site=new");
       await p.waitForSelector(".wizard #general");
       assert.equal(saves.length, 0);
       console.log("Owner signup opened the website wizard automatically");
@@ -102,10 +102,7 @@ const assert = require("node:assert/strict");
       await p
         .getByRole("button", { name: "About Bounce rate", exact: true })
         .waitFor();
-      assert.equal(
-        (await p.innerText(".legend")).includes("Cookie visitors"),
-        !skip,
-      );
+      assert.doesNotMatch(await p.innerText(".legend"), /Cookie visitors/);
       console.log(
         skip ? "Quick setup verified" : "Custom mobile setup verified",
       );
@@ -127,7 +124,7 @@ const assert = require("node:assert/strict");
     await p.getByText(/try again in 15 seconds/).waitFor();
     assert.equal(await p.inputValue("[name=name]"), "Updated website");
     await p.click(".savebar .black");
-    await p.getByText("Settings saved").waitFor();
+    await p.getByText("Changes saved").waitFor();
     assert.equal(await p.innerText("#status"), "");
     await p.reload();
     assert.equal(await p.inputValue("[name=name]"), "Updated website");

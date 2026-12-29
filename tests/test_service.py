@@ -1,10 +1,14 @@
 """Integration suite. Point only at the isolated benchmark gateway."""
 
+import asyncio
+import base64
+import hashlib
 import json
 import os
 import secrets
 import time
 import unittest
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
@@ -417,60 +421,117 @@ class ServiceTests(unittest.TestCase):
         )
         self.assertEqual(report["feedback"][0]["message"], "Useful page")
 
-    def test_mcp_oauth_configuration(self):
-        path = "/api/mcp-config"
-        metadata = "/.well-known/oauth-protected-resource/bridge/mcp"
-        resource = "https://analytics.example.org/bridge/mcp"
-        config = {
-            "issuer": "https://accounts.example.org",
-            "resource": resource,
-            "introspection_url": "https://accounts.example.org/introspect",
-            "client_id": "test-client",
-            "client_secret": secrets.token_urlsafe(),
-            "scope": "analytics:read",
+    def test_mcp_oauth(self):
+        metadata = self.http.get("/.well-known/oauth-protected-resource/bridge/mcp").json()
+        resource = metadata["resource"]
+        self.assertIn("analytics:read", metadata["scopes_supported"])
+        challenge = self.http.post("/bridge/mcp").headers["WWW-Authenticate"]
+        self.assertIn("/.well-known/oauth-protected-resource/bridge/mcp", challenge)
+        discovery = self.http.get("/.well-known/oauth-authorization-server").json()
+        self.assertEqual(discovery["token_endpoint_auth_methods_supported"], ["none"])
+        redirect_uri = "http://127.0.0.1:44000/callback"
+        registration = {"redirect_uris": [redirect_uri], "token_endpoint_auth_method": "none"}
+        rejected = self.http.post("/register", json={
+            **registration, "redirect_uris": ["https://example.org/callback"]
+        })
+        self.assertEqual(rejected.status_code, 400)
+        registered = self.http.post("/register", json=registration)
+        self.assertEqual(registered.status_code, 201, registered.text)
+        client = registered.json()["client_id"]
+        verifier = secrets.token_urlsafe(40)
+        proof = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        authorize = self.http.get("/authorize", params={
+            "client_id": client, "redirect_uri": redirect_uri, "response_type": "code",
+            "code_challenge": proof, "code_challenge_method": "S256",
+            "resource": resource, "scope": "analytics:read", "state": "test-state",
+        })
+        self.assertEqual(authorize.status_code, 302, authorize.text)
+        request_id = urlsplit(authorize.headers["Location"]).fragment
+        consent = "/api/mcp/consent"
+        self.assertEqual(self.http.get(consent, params={"request_id": request_id}).status_code, 401)
+        options = self.http.get(consent, params={"request_id": request_id}, headers=self.viewer)
+        self.assertNotIn(self.key, [item["id"] for item in options.json()["sites"]])
+        self.assertEqual(self.http.post(consent, headers=self.viewer, json={
+            "request_id": request_id, "site": self.key,
+        }).status_code, 403)
+        decision = self.http.post(consent, headers=self.admin, json={
+            "request_id": request_id, "site": self.key,
+        })
+        callback = parse_qs(urlsplit(decision.json()["redirect"]).query)
+        self.assertEqual(callback["state"], ["test-state"])
+        exchange = {
+            "client_id": client, "grant_type": "authorization_code",
+            "code": callback["code"][0], "redirect_uri": redirect_uri, "code_verifier": verifier,
         }
-        try:
-            self.assertEqual(
-                self.http.put(path, headers=self.viewer, json=config).status_code, 403
-            )
-            result = self.http.put(
-                path, headers=self.admin, json={**config, "client_secret": "x" * 4097}
-            )
-            self.assertEqual(result.status_code, 422)
-            self.assertNotIn("x" * 100, result.text)
-            result = self.http.put(path, headers=self.admin, json=config)
-            self.assertEqual(result.status_code, 200)
-            self.assertEqual(result.json()["source"], "dashboard")
-            self.assertNotIn("client_secret", result.json())
-            self.assertNotIn(
-                "client_secret", self.http.get(path, headers=self.admin).json()
-            )
-            self.assertNotIn(
-                "client_id", self.http.get(path, headers=self.viewer).json()
-            )
-            self.assertEqual(self.http.get("/internal/mcp-config").status_code, 404)
-            self.assertEqual(self.http.get(metadata).json()["resource"], resource)
-            challenge = self.http.post("/bridge/mcp").headers["WWW-Authenticate"]
-            self.assertIn("https://analytics.example.org" + metadata, challenge)
-            self.assertEqual(
-                self.http.put(
-                    path,
-                    headers=self.admin,
-                    json={**config, "scope": "site:read", "client_secret": ""},
-                ).status_code,
-                200,
-            )
-            self.assertEqual(
-                self.http.get(metadata).json()["scopes_supported"], ["site:read"]
-            )
-            self.assertEqual(
-                self.http.delete(path, headers=self.viewer).status_code, 403
-            )
-        finally:
-            self.assertEqual(
-                self.http.delete(path, headers=self.admin).status_code, 204
-            )
-        self.assertEqual(self.http.get(metadata).status_code, 404)
+        self.assertEqual(self.http.post("/token", data={**exchange, "code_verifier": "z"*43}).status_code, 400)
+        self.assertEqual(
+            self.http.post("/token", data={**exchange, "resource": "https://other.example.org/mcp"}).json()["error"],
+            "invalid_target",
+        )
+        issued = self.http.post("/token", data={**exchange, "resource": resource})
+        self.assertEqual(issued.status_code, 200, issued.text)
+        self.assertEqual(self.http.post("/token", data=exchange).status_code, 400)
+
+        def tool(token, name="websites", **args):
+            return self.http.post("/bridge/mcp", headers={
+                "Authorization": "Bearer " + token, "Accept": "application/json, text/event-stream",
+            }, json={
+                "jsonrpc": "2.0", "method": "tools/call", "id": 1,
+                "params": {"name": name, "arguments": args},
+            })
+
+        tokens = issued.json()
+        first = tool(tokens["access_token"])
+        self.assertEqual(first.status_code, 200, first.text)
+        result = first.json()["result"]
+        self.assertFalse(result["isError"], result)
+        sites = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+        self.assertEqual(sites, {self.key: self.config["name"]})
+        self.assertTrue(tool(tokens["access_token"], "analytics", site="0"*20).json()["result"]["isError"])
+        refresh = {"client_id": client, "grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
+        rotated = self.http.post("/token", data=refresh)
+        self.assertEqual(rotated.status_code, 200, rotated.text)
+        self.assertEqual(tool(tokens["access_token"]).status_code, 401)
+        latest = rotated.json()["access_token"]
+        self.assertEqual(tool(latest).status_code, 200)
+        grants_path = "/api/mcp/connections/" + self.key
+        grants = self.http.get(grants_path, headers=self.admin).json()["connections"]
+        self.assertEqual(len(grants), 1)
+        self.assertEqual(self.http.delete(grants_path + "/" + str(grants[0]["id"]), headers=self.viewer).status_code, 403)
+        self.assertEqual(self.http.post("/token", data=refresh).status_code, 400)
+        self.assertEqual(tool(latest).status_code, 401)
+        self.assertEqual(self.http.get(grants_path, headers=self.admin).json()["connections"], [])
+
+    def test_retention(self):
+        from app import retention, store
+
+        limited = self.http.put("/api/sites/new", headers=self.admin, json={
+            **self.config, "retention_days": 15,
+        }).json()["id"]
+        unlimited = self.http.put("/api/sites/new", headers=self.admin, json={
+            **self.config, "retention_days": 0,
+        }).json()["id"]
+
+        async def check():
+            try:
+                for site in (limited, unlimited):
+                    await store.sql(
+                        """INSERT INTO events (site,ts,kind) SELECT {site:String}, now()-86400*age, kind
+                           FROM (SELECT arrayJoin([1,120]) AS age, arrayJoin(['view','link']) AS kind)""",
+                        param_site=site,
+                    )
+                await retention.prune({limited: {"retention_days": 15}, unlimited: {"retention_days": 0}})
+                for table in retention.tables:
+                    result = await store.sql(
+                        f"SELECT site,count() FROM {table} WHERE site IN ({{a:String}},{{b:String}}) GROUP BY site",
+                        param_a=limited, param_b=unlimited,
+                    )
+                    counts = dict(line.split("\t") for line in result.text.splitlines())
+                    self.assertEqual(int(counts[unlimited]), 2 * int(counts[limited]), table)
+            finally:
+                await store.close()
+
+        asyncio.run(check())
 
     def test_mcp(self):
         path = "/bridge/mcp"

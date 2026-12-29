@@ -9,7 +9,7 @@ import { modal, install } from "./dialogs.js";
 import { esc } from "../app/static/charts.js";
 import { toast } from "../app/static/forms.js";
 
-const settings = location.pathname === "/settings";
+const settings = location.pathname === "/admin";
 const params = new URLSearchParams(location.search);
 const creating = settings && params.get("site") === "new";
 const invitation = new URLSearchParams(location.hash.slice(1)).get("invite");
@@ -60,6 +60,7 @@ function App() {
   const [error, setError] = useState("");
   const config = sites?.[site],
     admin = config?.role === "admin";
+  const dashboardHref = site ? "/?site=" + encodeURIComponent(site) : "/";
   useLayoutEffect(() => {
     if (!account.theme) return;
     document.documentElement.dataset.theme = account.theme;
@@ -104,11 +105,11 @@ function App() {
   }, []);
   function select(id) {
     if (id === "new") {
-      location.assign("/settings?site=new");
+      location.assign("/admin?site=new");
       return;
     }
     sessionStorage.setItem("sk-site", id);
-    if (settings) location.assign("/settings?site=" + id);
+    if (settings) location.assign("/admin?site=" + encodeURIComponent(id));
     else {
       setSite(id);
       const url = new URL(location.href);
@@ -162,10 +163,7 @@ function App() {
         }}
       >
         <div className="wrap row">
-          <a
-            href={site ? "/?site=" + encodeURIComponent(site) : "/"}
-            aria-label="SiteKraken dashboard"
-          >
+          <a href={dashboardHref} aria-label="SiteKraken dashboard">
             <strong>
               <img
                 className="brand-mark"
@@ -175,36 +173,32 @@ function App() {
               <span className="wordmark">SiteKraken</span>
             </strong>
           </a>
-          {admin && !creating && (
-            <button
-              type="button"
-              className="admin-menu-toggle"
-              ref={menuToggle}
-              aria-controls="admin-actions"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(!menuOpen)}
+          <button
+            type="button"
+            className="admin-menu-toggle"
+            ref={menuToggle}
+            aria-controls="admin-actions"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path
-                  d={
-                    menuOpen
-                      ? "M6 6l12 12M18 6L6 18"
-                      : "M4 6h16M4 12h16M4 18h16"
-                  }
-                />
-              </svg>
-              Menu
-            </button>
-          )}
+              <path
+                d={
+                  menuOpen ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"
+                }
+              />
+            </svg>
+            Menu
+          </button>
           {config && !creating && (
             <div className="admin-site">
               <span className="site-divider" aria-hidden="true" />
@@ -219,13 +213,29 @@ function App() {
               <Live key={site} site={site} />
             </div>
           )}
-          <div
+          <nav
             id="admin-actions"
             className="admin-actions"
             data-open={menuOpen}
+            aria-label="Dashboard navigation"
           >
+            <a
+              href={dashboardHref}
+              aria-current={!settings ? "page" : undefined}
+            >
+              <img src="/chart-no-axes-combined.svg" alt="" />
+              Dashboard
+            </a>
             {admin && !creating && (
               <>
+                <a
+                  id="settings"
+                  href={"/admin?site=" + encodeURIComponent(site)}
+                  aria-current={settings ? "page" : undefined}
+                >
+                  <img src="/settings-2.svg" alt="" />
+                  Admin
+                </a>
                 <button
                   id="install"
                   onClick={() => {
@@ -239,18 +249,9 @@ function App() {
                   <img src="/code-xml.svg" alt="" />
                   Install
                 </button>
-                {!settings && (
-                  <button
-                    id="settings"
-                    onClick={() => location.assign("/settings?site=" + site)}
-                  >
-                    <img src="/settings-2.svg" alt="" />
-                    Settings
-                  </button>
-                )}
               </>
             )}
-          </div>
+          </nav>
           <AccountMenu
             account={account}
             update={(fields) =>

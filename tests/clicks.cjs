@@ -448,7 +448,7 @@ async function main() {
         );
       }
       await dashboard.click(".savebar button");
-      await dashboard.getByText("Settings saved").waitFor();
+      await dashboard.getByText("Changes saved").waitFor();
       await dashboard.reload();
       await switches.first().waitFor();
       assert.equal(await access.isChecked(), !initial);
@@ -481,7 +481,7 @@ async function main() {
       assert.equal(await dashboard.isVisible(".rating-options"), false);
       await dashboard.click("#defaultBanner");
       await dashboard.click(".savebar button");
-      await dashboard.getByText("Settings saved").waitFor();
+      await dashboard.getByText("Changes saved").waitFor();
       assert.equal((await api("sites"))[runs[0].id].banner_message, "");
       await user.reload();
       await user.click(".tab");

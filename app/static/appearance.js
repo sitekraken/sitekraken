@@ -106,6 +106,7 @@ export function bindAppearance(form) {
       img.src = value ? "data:image/png;base64," + value : defaultIcon(type);
       file.setCustomValidity("");
       fieldError(file, "");
+      icon.dispatchEvent(new Event("input", { bubbles: true }));
     }
     box.querySelector("button").onclick = () => {
       revision++;

@@ -1,6 +1,5 @@
 """Stateless MCP gateway. No database credentials or dashboard sessions."""
 
-import asyncio
 import os
 import re
 import secrets
@@ -8,84 +7,56 @@ import secrets
 import httpx
 from mcp.server.fastmcp import FastMCP
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse, Response
-from starlette.routing import Route
+from starlette.responses import Response
 
-from .mcp_oauth import OAuthSettings, introspection_client
+from . import mcp_endpoint as endpoint
 
 mcp = FastMCP("SiteKraken", stateless_http=True, json_response=True)
 app = mcp.streamable_http_app()
 
 
-environment_oauth = OAuthSettings.from_environment()
 shared_token = os.getenv("MCP_TOKEN", "")
-metadata_path = "/.well-known/oauth-protected-resource/bridge/mcp"
 backend_url = f"http://{os.getenv('API_HOST', 'api')}:8000/internal/"
 backend_auth = {"Authorization": "Bearer " + os.environ["MCP_BACKEND_SECRET"]}
 
 
-async def current_oauth():
-    async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
-        response = await client.get(backend_url + "mcp-config", headers=backend_auth)
-        response.raise_for_status()
-        settings = response.json()
-    return (
-        OAuthSettings(**settings, public_only=True) if settings else environment_oauth
-    )
-
-
-async def oauth_metadata(request):
-    oauth = request.state.oauth
-    return JSONResponse(oauth.metadata()) if oauth else Response(status_code=404)
-
-
-app.routes.insert(0, Route(metadata_path, oauth_metadata))
+def unauthorized():
+    challenge = f'Bearer resource_metadata="{endpoint.origin}{endpoint.metadata_path}", scope="{endpoint.scope}"'
+    return Response(status_code=401, headers={"WWW-Authenticate": challenge})
 
 
 async def authorize(request, call_next):
-    try:
-        oauth = await current_oauth()
-    except (httpx.HTTPError, ValueError):
-        return Response(status_code=503)
-    if request.url.path == metadata_path:
-        request.state.oauth = oauth
-        return await call_next(request)
     authorization = request.headers.get("authorization", "")
-    if not oauth:
-        if not shared_token:
-            return Response(status_code=503)
-        expected = "Bearer " + shared_token
-        if not secrets.compare_digest(authorization.encode(), expected.encode()):
-            return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    if shared_token and secrets.compare_digest(
+        authorization.encode(), ("Bearer " + shared_token).encode()
+    ):
         return await call_next(request)
-
-    match = re.fullmatch(
-        r"Bearer ([A-Za-z0-9._~+/=-]{1,8192})", authorization, re.IGNORECASE
-    )
+    match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", authorization, re.IGNORECASE)
     if not match:
-        return Response(
-            status_code=401, headers={"WWW-Authenticate": oauth.challenge()}
-        )
+        return unauthorized()
+    token = match[1]
     try:
-        async with asyncio.timeout(10), introspection_client() as client:
-            error = await oauth.introspect(match[1], client)
-    except (httpx.HTTPError, ValueError, OSError):
+        async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+            response = await client.get(
+                backend_url + "mcp-access",
+                headers={**backend_auth, "X-MCP-Token": token},
+            )
+    except httpx.HTTPError:
         return Response(status_code=503)
-    if error:
-        return Response(
-            status_code=403 if error == "insufficient_scope" else 401,
-            headers={"WWW-Authenticate": oauth.challenge(error)},
-        )
+    if response.status_code != 204:
+        return unauthorized() if response.status_code == 401 else Response(status_code=503)
+    request.state.oauth_token = token
     return await call_next(request)
 
 
 async def read(**params):
+    request = mcp.get_context().request_context.request
+    token = getattr(request.state, "oauth_token", None)
+    headers = {**backend_auth, **({"X-MCP-Token": token} if token else {})}
     async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
-        response = await client.get(
-            backend_url + "reports",
-            params=params,
-            headers=backend_auth,
-        )
+        response = await client.get(backend_url + "reports", params=params, headers=headers)
+        if response.status_code in {401, 403}:
+            raise ValueError("This connection does not have access to that site.")
         response.raise_for_status()
         return response.json()
 

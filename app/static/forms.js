@@ -96,9 +96,10 @@ export function validate(form) {
   return !first;
 }
 
-export function bindValidation(form, status) {
+export function bindValidation(form, status, inputRoot = form) {
   form.noValidate = true;
-  form.addEventListener("input", (e) => {
+  inputRoot.addEventListener("input", (e) => {
+    if (e.target !== form && e.target.form !== form) return;
     fieldError(e.target, "");
     status.textContent = "";
   });

@@ -33,10 +33,12 @@ $("#close").onclick = () => dialog.close();
 
 export function install(site) {
   const tag = `<script defer src="${location.origin}/tracker.js" data-site="${site}"></script>`;
+  const adminUrl = "/admin?site=" + encodeURIComponent(site) + "#general";
   modal(
     "Install SiteKraken",
-    `<p>Add your website origin in Settings, then paste this into the head of each page.</p><pre>${esc(tag)}</pre><button class="black" id="copy">Copy script</button><p>Use a public HTTPS address for production. Localhost only works on this computer.</p>`,
+    `<pre>${esc(tag)}</pre><button class="black" id="copy">Copy script</button><p>In <a href="${adminUrl}" id="install-origins">Admin → General</a>, add your website’s origin to <strong>Allowed origins</strong> and save. Then paste this script inside the <code>&lt;head&gt;</code> of every page you want to track.</p><p>Use a public HTTPS address for production. Localhost only works on this computer.</p>`,
   );
+  $("#install-origins").onclick = () => dialog.close();
   $("#copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(tag);

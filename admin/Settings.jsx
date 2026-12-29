@@ -8,7 +8,6 @@ import { websiteWizard } from "../app/static/wizard.js";
 import { editor, bindBanner } from "../app/static/banner-editor.js";
 import { appearance, bindAppearance } from "../app/static/appearance.js";
 import { enhance } from "../app/static/select.js";
-import { esc } from "../app/static/charts.js";
 
 const defaults = {
   name: "",
@@ -33,143 +32,78 @@ const toggles = [
 ];
 const sections = {
   general: "General",
+  connection: "MCP",
+  team: "Team",
   privacy: "Privacy",
+};
+const widgetSections = {
   banner: "Cookie banner",
   accessibility: "Accessibility",
   feedback: "Feedback",
   alert: "Alert banner",
-  connection: "MCP connection",
-  team: "Team",
 };
+const sectionLinks = (items) =>
+  Object.entries(items).map(([id, label]) => (
+    <a key={id} href={"#" + id}>{label}</a>
+  ));
 
-function McpConnection() {
+function formValues(form) {
+  const values = new FormData(form);
+  if (values.get("retention_mode") !== "custom") values.delete("retention_days");
+  return values;
+}
+const snapshot = (form) => JSON.stringify(Array.from(formValues(form)));
+
+function McpConnection({ site }) {
   const [connection, setConnection] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    api("mcp-config").then(
-      (result) => {
-        if (active) setConnection(result);
-      },
-      () => {
-        if (active) setFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-  if (failed) return <p>Could not load the MCP connection settings.</p>;
-  if (!connection) return <p role="status">Loading MCP connection…</p>;
-  const saved = connection.source === "dashboard";
-  function editOAuth() {
-    const fields = [
-      ["issuer", "OAuth issuer URL", "url", connection.issuer, 512],
-      [
-        "resource",
-        "Public MCP server URL",
-        "url",
-        connection.resource ||
-          (location.protocol === "https:"
-            ? location.origin + "/bridge/mcp"
-            : ""),
-        512,
-      ],
-      [
-        "introspection_url",
-        "Token introspection URL",
-        "url",
-        connection.introspection_url,
-        512,
-      ],
-      [
-        "client_id",
-        "Introspection client ID",
-        "text",
-        connection.client_id,
-        512,
-      ],
-      ["client_secret", "Introspection client secret", "password", "", 4096],
-      [
-        "scope",
-        "Required OAuth scope",
-        "text",
-        connection.scope || "analytics:read",
-        128,
-      ],
-    ];
-    const inputs = fields
-      .map(
-        ([name, label, type, value, max]) =>
-          `<label>${label}<input name="${name}" type="${type}" value="${esc(value || "")}" maxlength="${max}"
-          ${
-            name === "client_secret" && saved
-              ? 'placeholder="Leave blank to keep the current secret"'
-              : "required"
-          } ${type === "password" ? 'autocomplete="new-password"' : ""}></label>`,
-      )
-      .join("");
+    if (site !== "new") {
+      api("mcp/connections/" + site).then(
+        (result) => { if (active) setConnection(result); },
+        () => { if (active) setFailed(true); },
+      );
+    }
+    return () => { active = false; };
+  }, [site]);
+
+  const disconnect = (id) => {
     modal(
-      "Configure MCP OAuth",
-      `<p>Use a provider that supports token introspection with HTTP Basic client authentication. The required scope grants access to all MCP-enabled sites on this server.</p>
-        <form id="mcp-oauth-form">${inputs}<button class="black">Save OAuth settings</button></form>`,
-      async (values) => {
-        setConnection(
-          await api("mcp-config", "PUT", Object.fromEntries(values)),
-        );
-        document.querySelector("#mcp-oauth-form")?.closest("dialog").close();
-        toast("MCP OAuth settings saved");
-      },
-    );
-  }
-  function removeOAuth() {
-    modal(
-      "Remove dashboard OAuth settings",
-      '<p>This removes the saved OAuth credentials and returns MCP to its deployment settings.</p><form id="remove-oauth-form"><button class="black">Remove OAuth settings</button></form>',
+      "Revoke MCP access",
+      '<form><p>This client will need to sign in and request access again.</p><button class="black">Revoke access</button></form>',
       async () => {
-        await api("mcp-config", "DELETE");
-        setConnection(await api("mcp-config"));
-        document.querySelector("#remove-oauth-form")?.closest("dialog").close();
-        toast("MCP OAuth settings removed");
+        await api("mcp/connections/" + site + "/" + id, "DELETE");
+        setConnection((current) => ({
+          ...current,
+          connections: current.connections.filter((grant) => grant.id !== id),
+        }));
+        document.querySelector("dialog[open]")?.close();
+        toast("MCP access revoked");
       },
     );
-  }
+  };
+
   return (
     <>
-      <p>
-        Authentication ·{" "}
-        {connection.mode === "oauth" ? "OAuth" : "Shared token"}
-      </p>
-      <p>
-        Server URL ·{" "}
-        <code>{connection.resource || location.origin + "/bridge/mcp"}</code>
-      </p>
-      {connection.mode === "oauth" && (
-        <p>
-          Provider · <code>{connection.issuer}</code>
-          <br />
-          Required scope · <code>{connection.scope}</code>
-        </p>
+      <p>Connect from Codex and sign in to SiteKraken to approve read-only access to this website.</p>
+      {failed && <p role="alert">Could not load MCP connections.</p>}
+      {connection && (
+        <>
+          <p>Server URL · <code>{connection.url}</code></p>
+          {connection.connections.length ? (
+            <ul className="mcp-connections">
+              {connection.connections.map(({ id, client, email }) => (
+                <li className="member" key={id}>
+                  <span><strong>{client}</strong><br /><small>{email}</small></span>
+                  <button type="button" onClick={() => disconnect(id)}>Revoke access</button>
+                </li>
+              ))}
+            </ul>
+          ) : <p>No OAuth clients have access to this site.</p>}
+        </>
       )}
-      <p>
-        Enabling MCP includes this site’s aggregate reports for clients
-        authorized by your server.
-      </p>
-      {connection.editable && (
-        <div className="mcp-actions">
-          <button type="button" onClick={editOAuth}>
-            {saved ? "Edit OAuth settings" : "Configure OAuth"}
-          </button>
-          {saved && (
-            <button type="button" onClick={removeOAuth}>
-              Remove OAuth settings
-            </button>
-          )}
-        </div>
-      )}
-      <p>
-        <a href="/docs/#mcp-oauth">Learn more about MCP OAuth</a>
-      </p>
+      <p><a href="/docs/#mcp-oauth">Connect Codex with OAuth</a></p>
     </>
   );
 }
@@ -177,8 +111,14 @@ function McpConnection() {
 export function Settings({ id, config: initial = defaults, onSave }) {
   const config = useRef(initial).current;
   const [bannerEnabled, setBannerEnabled] = useState(Boolean(config.banner));
+  const [dirty, setDirty] = useState(false);
+  const [retentionMode, setRetentionMode] = useState(
+    config.retention_days === 0 ? "unlimited" : config.retention_days ? "custom" : "default",
+  );
   const create = id === "new";
   const ref = useRef(null);
+  const inviteHost = useRef(null);
+  const savedValues = useRef(null);
   useLayoutEffect(() => {
     const form = ref.current;
     form.querySelectorAll("select").forEach(enhance);
@@ -188,22 +128,46 @@ export function Settings({ id, config: initial = defaults, onSave }) {
     if (create) websiteWizard(form);
     else {
       const panel = document.getElementById("team-content");
-      team({ api, key: id, modal, panel }).catch((e) => {
+      team({
+        api,
+        key: id,
+        modal,
+        panel,
+        inviteHost: inviteHost.current,
+      }).catch((e) => {
         panel.textContent = e.message;
       });
-      return settingsNav(form);
+      savedValues.current = snapshot(form);
+      setDirty(false);
+      const updateDirty = (event) => {
+        if (event.target === form || event.target.form === form)
+          setDirty(snapshot(form) !== savedValues.current);
+      };
+      form.addEventListener("input", updateDirty);
+      form.addEventListener("change", updateDirty);
+      const unbindNav = settingsNav(form);
+      return () => {
+        form.removeEventListener("input", updateDirty);
+        form.removeEventListener("change", updateDirty);
+        unbindNav();
+      };
     }
   }, [create, id]);
   async function save(e) {
     e.preventDefault();
     const form = ref.current,
       btn = form.querySelector(".savebar button.black");
-    if (btn.disabled) return;
+    if (btn.disabled || (!create && !dirty)) return;
     btn.disabled = true;
     try {
-      const values = new FormData(form),
+      const values = formValues(form),
         body = Object.fromEntries(values);
+      const submitted = JSON.stringify(Array.from(values));
       body.rating_scale = Number(body.rating_scale);
+      body.retention_days = body.retention_mode === "custom"
+        ? Number(body.retention_days)
+        : body.retention_mode === "unlimited" ? 0 : null;
+      delete body.retention_mode;
       for (const name of toggles) body[name] = values.has(name);
       body.origins = body.origins.split(/\s+/).filter(Boolean);
       const result = await api("sites/" + id, "PUT", body);
@@ -211,8 +175,10 @@ export function Settings({ id, config: initial = defaults, onSave }) {
         sessionStorage.setItem("sk-site", result.id);
         location.assign("/?install=1");
       } else {
+        savedValues.current = submitted;
+        setDirty(snapshot(form) !== submitted);
         onSave({ ...body, role: "admin" });
-        toast("Settings saved");
+        toast("Changes saved");
       }
     } catch (error) {
       showFailure(error, form, form.querySelector("#status"));
@@ -269,21 +235,26 @@ export function Settings({ id, config: initial = defaults, onSave }) {
       </select>
     </label>
   );
+  const connection = (
+    <article id="connection">
+      <h2>MCP connection</h2>
+      {toggle("mcp", "Allow read-only MCP access")}
+      <McpConnection site={id} />
+    </article>
+  );
   return (
     <main className="wrap">
       <div className="page-intro">
         <a href="/">← Overview</a>
-        <h1>{create ? "Add website" : "Site settings"}</h1>
+        <h1>{create ? "Add website" : "Admin"}</h1>
       </div>
       <div className="workspace">
-        <nav aria-label="Site settings">
+        <nav aria-label="Admin sections">
           {!create && (
             <>
-              {Object.entries(sections).map(([key, label]) => (
-                <a key={key} href={"#" + key}>
-                  {label}
-                </a>
-              ))}
+              {sectionLinks(sections)}
+              <h2 className="settings-nav-heading">Widgets</h2>
+              {sectionLinks(widgetSections)}
             </>
           )}
         </nav>
@@ -327,7 +298,45 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 />
               </label>
               <p>Include scheme and port. Leave blank to block all tracking.</p>
+              <h3>Data retention</h3>
+              <label>
+                Automatically delete old analytics
+                <select
+                  name="retention_mode"
+                  defaultValue={retentionMode}
+                  onChange={(event) => setRetentionMode(event.target.value)}
+                >
+                  <option value="default">Default retention</option>
+                  <option value="custom">Custom retention period</option>
+                  <option value="unlimited">Keep data indefinitely</option>
+                </select>
+              </label>
+              <label hidden={retentionMode !== "custom"}>
+                Retention period in days
+                <input
+                  type="number"
+                  name="retention_days"
+                  min="1"
+                  max="36500"
+                  step="1"
+                  defaultValue={config.retention_days || 90}
+                  required={retentionMode === "custom"}
+                />
+              </label>
+              <p>
+                The default keeps detailed analytics for 90 days and daily page-view totals
+                for 24 months. A custom period applies to both. Cleanup runs hourly, and
+                deleted data cannot be recovered by changing this setting.
+              </p>
+
             </article>
+            {!create && connection}
+            {!create && (
+              <article id="team">
+                <h2>Team</h2>
+                <div id="team-content">Loading members…</div>
+              </article>
+            )}
             <article id="privacy">
               <h2>Privacy</h2>
               {toggle("cookies", "Recognize visitors with a 90-day cookie")}
@@ -514,23 +523,14 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 />
               ))}
             </article>
-            <article id="connection">
-              <h2>MCP connection</h2>
-              {toggle("mcp", "Allow read-only MCP access")}
-              <McpConnection />
-            </article>
-            <div className="savebar">
+            {create && connection}
+            <div className="savebar" hidden={!create && !dirty}>
               <span role="status" id="status" />
               <a href="/">Cancel</a>
-              <button className="black">Save settings</button>
+              <button className="black">Save changes</button>
             </div>
           </form>
-          {!create && (
-            <article id="team">
-              <h2>Team</h2>
-              <div id="team-content">Loading members…</div>
-            </article>
-          )}
+          {!create && <div ref={inviteHost} />}
         </div>
       </div>
     </main>

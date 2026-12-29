@@ -460,7 +460,7 @@ header nav:has(.nav-repo) {
 header .site-nav {
   width: min(1440px, 94%);
   height: 76px;
-  gap: 32px;
+  gap: 12px;
   color: #16171a;
 }
 .site-nav .lock {
@@ -474,9 +474,6 @@ header .site-nav .primary {
   text-decoration: underline;
 }
 @media (max-width: 840px) {
-  header .site-nav {
-    gap: 17px;
-  }
   .site-nav .desktop {
     display: none;
   }

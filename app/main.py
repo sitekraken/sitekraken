@@ -11,18 +11,14 @@ from unicodedata import category
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.exception_handlers import (
-    http_exception_handler,
-    request_validation_exception_handler,
-)
-from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from redis.exceptions import RedisError
 
-from . import auth, clicks, mcp_config, metrics, store, stream, team, widget_events
+from . import auth, clicks, mcp_endpoint, mcp_oauth, metrics, retention, store, stream, team, widget_events
 from .images import square_png
 from .limits import source, throttle
 
@@ -32,6 +28,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 class Site(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     origins: list[str] = Field(default_factory=list, max_length=50)
+    retention_days: int | None = Field(default=None, ge=0, le=36500)
     clicks: bool = True
     journeys: bool = False
     cookies: bool = False
@@ -153,24 +150,19 @@ class Site(BaseModel):
 @asynccontextmanager
 async def lifespan(app):
     await store.connect()
-    yield
-    await store.close()
+    cleanup = asyncio.create_task(retention.run())
+    try:
+        yield
+    finally:
+        cleanup.cancel()
+        await asyncio.gather(cleanup, return_exceptions=True)
+        await store.close()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.router)
 app.include_router(team.router)
-app.include_router(mcp_config.router)
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_error(request, exc):
-    if request.url.path == "/api/mcp-config":
-        return JSONResponse(
-            {"detail": [{k: e[k] for k in ("loc", "msg")} for e in exc.errors()]},
-            status_code=422,
-        )
-    return await request_validation_exception_handler(request, exc)
+app.include_router(mcp_oauth.router)
 
 
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
@@ -221,6 +213,8 @@ async def stats(request: Request, call_next):
 
 async def guard(request: Request, call_next):
     path = request.url.path
+    if limited := await mcp_oauth.rate_limit(request):
+        return limited
     public = path.startswith("/collect/")
     origin = request.headers.get("origin")
     login = request.method == "POST" and path in ("/api/session", "/api/register")
@@ -339,7 +333,7 @@ async def settings(key: str, request: Request):
     return {
         k: (bool(v) if k.endswith("_icon") else v)
         for k, v in request.state.site.items()
-        if k not in ("origins", "mcp", "name")
+        if k not in ("origins", "mcp", "name", "retention_days")
     }
 
 
@@ -535,7 +529,16 @@ async def internal_reports(
     history: bool = False,
     days: int = Query(30, ge=1, le=90),
 ):
-    mcp_config.check_gateway(request)
+    mcp_endpoint.check_gateway(request)
+    if token := request.headers.get("x-mcp-token"):
+        grant = await mcp_oauth.provider.load_access_token(token)
+        if not grant:
+            raise HTTPException(401)
+        allowed = grant.claims["site"]
+        if site is None:
+            return {allowed: (await store.site(allowed))["name"]}
+        if site != allowed:
+            raise HTTPException(403)
     if site is None:
         return {
             key: cfg["name"]
@@ -549,10 +552,15 @@ async def internal_reports(
     return await store.report(site, days)
 
 
-@app.get("/settings")
-async def settings_page():
-
+@app.get("/admin")
+async def admin_page():
     return FileResponse("app/static/index.html")
+
+
+@app.get("/settings")
+async def legacy_settings_page(request: Request):
+    query = request.url.query
+    return RedirectResponse(f"/admin?{query}" if query else "/admin")
 
 
 app.mount("/", StaticFiles(directory="app/static", html=True))

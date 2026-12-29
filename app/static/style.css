@@ -39,7 +39,7 @@
 :root[data-theme="dark"] .black:hover {
   background: white;
 }
-:root[data-theme="dark"] :is(#install, #settings, #close, #reload, .range, .account-trigger) > img {
+:root[data-theme="dark"] :is(.admin-actions :is(a, button), #close, #reload, .range, .account-trigger) > img {
   filter: invert(1);
 }
 ::placeholder {
@@ -818,6 +818,14 @@ dialog .picker {
   margin-top: 6px;
   justify-content: center;
 }
+.settings-nav-heading {
+  margin: 12px 0 0;
+  padding: 5px 14px;
+  color: var(--link, #164fc9);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+}
 .workspace a:hover,
 .workspace nav a:focus {
   background: var(--hover, #eee);
@@ -854,7 +862,7 @@ dialog .picker {
   background: var(--green-surface, #e1f5ea);
   color: var(--green-ink, #066644);
 }
-#team-content form {
+.team-invite {
   display: grid;
   gap: 16px;
   margin-top: 20px;
@@ -872,11 +880,7 @@ dialog .picker {
 #team .member span {
   min-width: 120px;
 }
-#siteForm #team {
-  margin-top: 24px;
-}
-
-#siteForm article > label {
+#siteForm article > label:not([hidden]) {
   display: block;
   margin-top: 20px;
   font-weight: 500;
@@ -892,7 +896,6 @@ dialog .picker {
   padding: 0 12px;
 }
 .savebar {
-  display: flex;
   position: sticky;
   bottom: 12px;
   padding: 14px 18px;
@@ -902,6 +905,9 @@ dialog .picker {
   border: 1px solid var(--edge, #ddd);
   border-radius: 12px;
   box-shadow: 0 6px 26px #0001;
+}
+.savebar:not([hidden]) {
+  display: flex;
 }
 #status {
   margin-right: auto;
@@ -927,6 +933,12 @@ dialog .picker {
   }
   .workspace nav a {
     padding: 6px;
+  }
+  .settings-nav-heading {
+    align-self: center;
+    margin: 0;
+    padding: 0 6px 0 10px;
+    border-inline-start: 1px solid var(--rule, #eee);
   }
   .savebar {
     flex-wrap: wrap;
@@ -1334,7 +1346,7 @@ textarea {
   content: "✓";
   margin-right: 10px;
 }
-body:has(.savebar) > .toast {
+body:has(.savebar:not([hidden])) > .toast {
   bottom: 105px;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1484,15 +1496,26 @@ summary .month-row {
   gap: 9px;
   margin-left: auto;
 }
-.admin-actions:empty {
-  display: none;
+.admin-actions a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding-inline: 14px;
+  border-radius: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.admin-actions a:hover {
+  background: var(--hover, #eee);
+}
+.admin-actions a[aria-current="page"] {
+  background: var(--blue-surface, #e8efff);
+  font-weight: 600;
 }
 .account-menu {
   position: relative;
   flex: none;
-}
-.admin-actions:empty + .account-menu {
-  margin-left: auto;
 }
 .admin-header .account-trigger {
   min-height: 44px;
@@ -1665,7 +1688,7 @@ summary .month-row {
     display: grid;
     gap: 4px;
   }
-  .admin-actions button {
+  .admin-actions :is(a, button) {
     min-height: 44px;
     justify-content: flex-start;
     padding-inline: 12px;
@@ -1745,11 +1768,23 @@ summary .month-row {
   margin-top: 16px;
   font-weight: 500;
 }
-.mcp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-block: 16px;
+.mcp-connections {
+  list-style: none;
+  padding: 0;
+}
+
+#reload {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+}
+
+#reload:hover img {
+  opacity: 0.72;
 }
 #mcp-oauth-form,
 #remove-oauth-form {
@@ -1785,5 +1820,65 @@ summary .month-row {
 @media (forced-colors: active) {
   :where(html, .path-flow-scroll, .table-wrap, .workspace nav, .options, #content) {
     scrollbar-color: auto;
+  }
+}
+
+/* Reserve report space while the selected date range loads. */
+.report-skeleton {
+  display: grid;
+  gap: 16px;
+  margin-block: 16px 4px;
+  padding: 4px 0;
+}
+.report-skeleton span,
+.metric-skeleton {
+  display: block;
+  height: 14px;
+  background: var(--edge, #ddd);
+  border-radius: 6px;
+}
+.report-skeleton.rows span:nth-child(2n) {
+  width: 72%;
+}
+.report-skeleton.rows span:last-child {
+  width: 48%;
+}
+.report-skeleton.chart,
+.report-skeleton.map {
+  align-items: end;
+  grid-template-columns: repeat(4, 1fr);
+  min-height: 205px;
+  padding: 18px;
+  background: var(--hover, #eee);
+  border-radius: 10px;
+}
+.report-skeleton.chart span,
+.report-skeleton.map span {
+  height: 66%;
+}
+.report-skeleton.chart span:nth-child(2n) {
+  height: 45%;
+}
+.report-skeleton.chart span:last-child {
+  height: 86%;
+}
+.report-skeleton.map {
+  min-height: 150px;
+  align-items: center;
+}
+.report-skeleton.map span {
+  border-radius: 18px;
+}
+.metric .metric-skeleton {
+  width: min(96px, 86%);
+  height: 30px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .report-skeleton span,
+  .metric-skeleton {
+    animation: report-pulse 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes report-pulse {
+    to { opacity: 0.48; }
   }
 }
