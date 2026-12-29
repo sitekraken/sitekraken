@@ -93,8 +93,31 @@ const base = origin + prefix;
         );
         if (url === "/") {
           assert.equal(await p.locator(".jump").isVisible(), false);
-          const changeTheme = (mode) =>
-            p.getByRole("button", { name: `Switch to ${mode} mode` }).click();
+          const menu = p.getByRole("button", { name: "Menu", exact: true });
+          const drawer = p.getByRole("dialog", { name: "Menu", exact: true });
+          const changeTheme = async (mode) => {
+            if (width === 390) {
+              await menu.click();
+              await drawer.waitFor();
+              assert.equal(
+                await drawer
+                  .getByRole("link", { name: "Docs", exact: true })
+                  .count(),
+                1,
+              );
+              assert.equal(
+                await drawer.getByRole("link", { name: /Try demo/ }).count(),
+                1,
+              );
+            }
+            await p
+              .getByRole("button", { name: `Switch to ${mode} mode` })
+              .click();
+            if (width === 390) {
+              await drawer.getByRole("button", { name: "Close menu" }).click();
+              await drawer.waitFor({ state: "hidden" });
+            }
+          };
           const lightBackground = await p
             .locator("body")
             .evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -123,6 +146,23 @@ const base = origin + prefix;
               .evaluate((el) => getComputedStyle(el).backgroundColor),
             lightBackground,
           );
+          await p.evaluate(() => window.scrollTo(0, 600));
+          await p.waitForFunction(() => {
+            const header = document.querySelector(".marketing-header");
+            return (
+              header.hasAttribute("data-hidden") &&
+              header.getBoundingClientRect().bottom <= 1
+            );
+          });
+          await p.evaluate(() => window.scrollBy(0, -100));
+          await p.waitForFunction(() => {
+            const header = document.querySelector(".marketing-header");
+            return (
+              scrollY > 400 &&
+              !header.hasAttribute("data-hidden") &&
+              Math.abs(header.getBoundingClientRect().top) < 1
+            );
+          });
           await p
             .getByRole("heading", { name: "Post a sitewide alert" })
             .waitFor();
@@ -178,10 +218,20 @@ const base = origin + prefix;
             }
           }
           await p.setViewportSize({ width, height: 420 });
+          await p.waitForFunction(() => {
+            const card = document.querySelector(".widget-card");
+            return (
+              getComputedStyle(card).position === "sticky" &&
+              parseFloat(getComputedStyle(card).top) + card.offsetHeight <=
+                innerHeight
+            );
+          });
+          await p.emulateMedia({ reducedMotion: "reduce" });
           await p.waitForFunction(
             () => !document.querySelector(".widget-stack").dataset.stacked,
           );
           await p.setViewportSize({ width, height: 800 });
+          await p.emulateMedia({ reducedMotion: "no-preference" });
           assert.equal(await p.locator("#comparison").count(), 0);
           const prompt = (await p.locator("#prompt-text").innerText()).trim();
           for (const [name, host, path] of [
@@ -264,6 +314,9 @@ const base = origin + prefix;
               .count(),
             0,
           );
+          await widgetNav
+            .getByRole("link", { name: "Feedback", exact: true })
+            .click();
           await p.click("#rating button:last-child");
           assert.equal(await p.innerText('#rating [aria-pressed="true"]'), "5");
           await p.click("#rating button:first-child");
@@ -272,6 +325,9 @@ const base = origin + prefix;
             await p.innerText("main"),
             /You selected|Nothing was sent|This preview/i,
           );
+          await widgetNav
+            .getByRole("link", { name: "Accessibility", exact: true })
+            .click();
           await p.click('[data-mode="large"]');
           await p.waitForSelector(".reader p.large");
           await p.locator(".faq summary").first().click();

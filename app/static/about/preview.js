@@ -1,5 +1,36 @@
 import { sample, chart, world, bounceRate } from "../charts.js";
 const $ = (selector) => document.querySelector(selector);
+const header = $(".marketing-header");
+const menuButton = $(".mobile-nav-toggle");
+const drawer = $(".mobile-nav-drawer");
+const drawerLinks = $(".mobile-nav-links");
+const mobileNav = matchMedia("(max-width: 760px)");
+const mobileItems = header.querySelectorAll("[data-mobile-nav]");
+function layoutNav() {
+  if (mobileNav.matches) drawerLinks.append(...mobileItems);
+  else {
+    if (drawer.open) drawer.close();
+    menuButton.before(...mobileItems);
+  }
+  menuButton.hidden = !mobileNav.matches;
+}
+layoutNav();
+mobileNav.addEventListener("change", layoutNav);
+menuButton.onclick = () => {
+  drawer.showModal();
+  menuButton.setAttribute("aria-expanded", "true");
+};
+$(".mobile-nav-close").onclick = () => drawer.close();
+drawer.addEventListener("close", () => {
+  menuButton.setAttribute("aria-expanded", "false");
+});
+drawer.addEventListener("click", (event) => {
+  if (
+    event.target === drawer &&
+    event.clientX < drawer.getBoundingClientRect().left
+  )
+    drawer.close();
+});
 const jump = $(".jump");
 const anchors = Array.from(jump.querySelectorAll("a"));
 const widgetPages = $(".widget-pages");
@@ -17,11 +48,47 @@ const widgetSteps = Array.from(
 const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 let currentWidget = widgetPages.querySelector("[aria-current]");
 let widgetTop = 0;
+let headerHeight;
 let layoutFrame, highlightFrame;
+let lastScroll = Math.max(0, scrollY);
+let widgetNavigation = false;
+
+function updateHeader() {
+  const y = Math.max(0, scrollY);
+  const distance = y - lastScroll;
+  if (widgetNavigation || y <= headerHeight) {
+    lastScroll = y;
+    if (y <= headerHeight) header.removeAttribute("data-hidden");
+  } else if (Math.abs(distance) >= 8) {
+    header.toggleAttribute(
+      "data-hidden",
+      distance > 0 && !header.querySelector(":focus-visible"),
+    );
+    lastScroll = y;
+  }
+}
+
+header.addEventListener("focusin", ({ target }) => {
+  if (target.matches(":focus-visible")) header.removeAttribute("data-hidden");
+});
+for (const { link } of widgetSteps) {
+  link.addEventListener("click", () => {
+    widgetNavigation = true;
+    requestAnimationFrame(() => {
+      lastScroll = Math.max(0, scrollY);
+      widgetNavigation = false;
+    });
+  });
+}
 
 function layoutWidgets() {
   layoutFrame = 0;
   delete widgetStack.dataset.stacked;
+  headerHeight = header.offsetHeight;
+  document.body.style.setProperty(
+    "--marketing-header-height",
+    headerHeight + "px",
+  );
   const jumpStyle = getComputedStyle(jump);
   const navTop =
     !jump.hidden && jumpStyle.position === "sticky"
@@ -32,11 +99,9 @@ function layoutWidgets() {
   widgetStack.style.setProperty("--widget-pages-top", navTop + "px");
   widgetStack.style.setProperty("--widget-card-top", widgetTop + "px");
   widgetStack.style.setProperty("--widget-card-height", height + "px");
-  if (
-    motion.matches &&
-    widgetTop + height + (widgetSteps.length - 1) * 8 + 16 <= innerHeight
-  )
-    widgetStack.dataset.stacked = "true";
+  const lowestTop = innerHeight - height - (widgetSteps.length - 1) * 8 - 16;
+  widgetStack.style.setProperty("--widget-bottom-limit", lowestTop + "px");
+  if (motion.matches) widgetStack.dataset.stacked = "true";
   highlightWidget();
 }
 
@@ -46,11 +111,13 @@ function scheduleWidgetLayout() {
 
 function highlightWidget() {
   const stacked = widgetStack.dataset.stacked === "true";
+  const pinnedTop =
+    widgetTop + (header.hasAttribute("data-hidden") ? 0 : headerHeight);
   const step =
     widgetSteps.findLast(
       ({ marker }, index) =>
         marker.getBoundingClientRect().top <=
-        (stacked ? widgetTop + 8 * index + 1 : innerHeight * 0.35),
+        (stacked ? pinnedTop + 8 * index + 1 : innerHeight * 0.35),
     ) || widgetSteps[0];
   if (step.link === currentWidget) return;
   currentWidget?.removeAttribute("aria-current");
@@ -60,6 +127,7 @@ function highlightWidget() {
 layoutWidgets();
 const widgetLayout = new ResizeObserver(scheduleWidgetLayout);
 for (const element of [
+  header,
   jump,
   widgetPages,
   ...widgetSteps.flatMap(({ card }) => [...card.children]),
@@ -74,6 +142,7 @@ window.addEventListener(
     if (highlightFrame) return;
     highlightFrame = requestAnimationFrame(() => {
       highlightFrame = 0;
+      updateHeader();
       highlightWidget();
     });
   },

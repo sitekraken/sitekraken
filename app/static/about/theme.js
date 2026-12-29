@@ -13,6 +13,7 @@
         const mode = root.dataset.theme === "dark" ? "light" : "dark";
         const label = "Switch to " + mode + " mode";
         toggle.setAttribute("aria-label", label);
+        toggle.querySelector(".theme-label").textContent = label;
         toggle.title = label;
       }
       describe();
