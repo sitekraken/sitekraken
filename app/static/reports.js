@@ -7,7 +7,7 @@ export const reports = {
   "Live viewers":
     "Tabs that signaled activity within the last 90 seconds. Visible tabs send periodic updates. One person can open multiple tabs. This count refreshes every 10 seconds and ignores the date filter.",
   "Page views":
-    "Every recorded page load, refresh or tracked route change counts once. One visitor can generate many views.",
+    "Every recorded page load, refresh, or tracked route change counts once. One visitor can generate many views.",
   "Bounce rate":
     "The share of eligible visits with no engagement. A visit becomes engaged after 10 seconds in a visible tab, a different page path, a tracked link or button click, or scrolling halfway down the scrollable distance. Refreshing the same path alone does not qualify. A dash means no eligible visits. Recent visits can change the rate.",
   "Bounce rate by landing page":
@@ -29,26 +29,26 @@ export const reports = {
   "Activity by hour":
     "Each square adds up page views for a weekday and hour in UTC across the period. Darker squares show busier hours. For example, Monday 09 covers all Mondays from 09:00 to 09:59 UTC.",
   Devices:
-    "Page views grouped by browser width at load. Mobile is under 640 CSS pixels, tablet is 640–1023 and desktop is 1024 or more. A narrow desktop window can count as mobile.",
+    "Page views grouped by browser width at load. Mobile is under 640 CSS pixels, tablet is 640–1023, and desktop is 1024 or more. A narrow desktop window can count as mobile.",
   "Link & button clicks":
-    "The 50 most clicked combinations per type, grouped by control label, source page and destination. A dash means no eligible URL was captured. A click does not confirm arrival or purchase.",
+    "The 50 most clicked combinations per type, grouped by control label, source page, and destination. A dash means no eligible URL was captured. A click does not confirm arrival or purchase.",
   "Accessibility interactions":
-    "Counts actions in the accessibility panel, including opens, closes and resets. A single person can contribute many actions.",
+    "Counts actions in the accessibility panel, including opens, closes, and resets. A single person can contribute many actions.",
   "Feedback interactions":
-    "Counts widget actions such as opens, rating presses, send attempts and successful submissions. A rating press alone does not submit feedback.",
+    "Counts widget actions such as opens, rating presses, send attempts, and successful submissions. A rating press alone does not submit feedback.",
   "Accessibility preferences":
     "Enabled and Disabled count setting toggles. On at close counts times a setting was active when the panel closed. Reopening and closing can count it again.",
   "Most viewed sections":
     "Counts recorded section appearances or interactions, once per section label per page view. Visibility does not measure reading time. Requires journeys.",
   "Clicks in journeys":
-    "Clicks grouped by page, control and section context. Average depth is the mean deepest percentage reached by the time of those clicks, including the first screen.",
+    "Clicks grouped by page, control, and section context. Average depth is the mean deepest percentage reached by the time of those clicks, including the first screen.",
   "Scroll milestones":
-    "Counts crossings of 25%, 50%, 75% and 100% of the page after the initial screen. Thresholds already visible on load are skipped. A visit can reach multiple milestones.",
+    "Counts crossings of 25%, 50%, 75%, and 100% of the page after the initial screen. Thresholds already visible on load are skipped. A visit can reach multiple milestones.",
   "Page flow":
     "Shows observed page-to-page transitions from the latest 5,000 recorded page steps in the period. Scroll to see longer paths and more branches. Consecutive visits to the same path are combined. Band width reflects the number of recorded transitions in the sample.",
   "Recent journeys":
     "Up to 10 tab histories reconstructed from the latest 500 steps. Percentages show maximum page depth reached. Earlier steps may be missing. Separate tabs can create separate journeys.",
   "Latest feedback":
-    "The latest 50 submissions in the period, with UTC time, page, message and rating on the scale used at submission. Unrated means no score was selected.",
+    "The latest 50 submissions in the period, with UTC time, page, message, and rating on the scale used at submission. Unrated means no score was selected.",
 };
 export const anchor = (title) => title.toLowerCase().replace(/[^a-z]+/g, "-");

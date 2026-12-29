@@ -11,11 +11,9 @@
     <header>
       <nav class="site-nav" aria-label="Main">
         <a class="lock" href="/about/"
-          ><img src="/logos/kraken-small.svg" alt="" width="35" />SiteKraken</a
+          ><img src="/logos/kraken-small.svg" alt="" width="35" /><span class="wordmark">SiteKraken</span></a
         >
-        <a class="desktop" href="/about/#analytics">Features</a
-        ><a class="desktop" href="/docs/#hosting">Self-hosting</a
-        ><a href="/docs/" aria-current="page">Docs</a
+        <a href="/docs/" aria-current="page">Docs</a
         ><a class="primary" href="/demo/">Try demo ↗</a>
         <a
           class="nav-repo"
@@ -41,7 +39,7 @@
         <h1 id="start">Quick start</h1>
         <p>
           SiteKraken is an open-source website experience platform. Run it on
-          your server to understand traffic, collect visitor feedback and offer
+          your server to understand traffic, collect visitor feedback, and offer
           accessibility controls. Explore the
           <a href="/demo/">sample dashboard</a> without an account.
         </p>
@@ -71,7 +69,9 @@ docker compose ps</pre>
           automatically.
         </p>
         <p>
-          On phones, open <b>Menu</b> for Install, Settings, and Sign out.
+          On phones, open <b>Menu</b> for Install and Settings. Use the profile
+          icon on any screen to change your display name or photo, switch
+          between light and dark mode, or sign out.
           Select the SiteKraken logo while signed in to return to the dashboard
           for your current website.
         </p>
@@ -97,7 +97,7 @@ docker compose ps</pre>
         data-site="YOUR_SITE_ID"&gt;&lt;/script&gt;</pre>
         <p>
           For production, use your public HTTPS tracker address. Restrict
-          console access and registration, protect secrets and configure backups
+          console access and registration, protect secrets, and configure backups
           before exposing your server. The demo dashboard displays sample data.
         </p>
         <h2 id="privacy">Cookies and privacy</h2>
@@ -139,7 +139,7 @@ docker compose ps</pre>
           Links and buttons are tracked by default. Use a descriptive label for
           each control and supply a destination for JavaScript navigation. Add
           <code>data-sk-ignore</code> to exclude a control or group from click
-          tracking. Keep sensitive details out of paths, IDs and labels.
+          tracking. Keep sensitive details out of paths, IDs, and labels.
         </p>
         <pre>
 &lt;section data-sk-section="Pricing"&gt;
@@ -323,8 +323,8 @@ docker compose up -d --build</pre>
         <h2 id="reports">Report reference</h2>
         <p>
           In the admin dashboard, click the Overview heading to switch between
-          Overview, Feedback, Consent, Accessibility, Journeys and Traffic
-          history. Select 7, 30 or 90 days for detailed reports. Reports use UTC
+          Overview, Feedback, Consent, Accessibility, Journeys, and Traffic
+          history. Select 7, 30, or 90 days for detailed reports. Reports use UTC
           and include today. Click the information icon beside a report for its
           definition and select <b>Learn more</b> to open the relevant entry
           below. Some reports appear only when the relevant module has data.
@@ -395,7 +395,7 @@ docker compose up -d --build</pre>
             Install
             <a href="https://docs.docker.com/engine/install/ubuntu/"
               >Docker Engine and the Compose plugin</a
-            >, OpenSSL and Git. Copy the project onto the server and run Quick
+            >, OpenSSL, and Git. Copy the project onto the server and run Quick
             start there. Keep the generated .env private and back it up
             securely.
           </li>
@@ -411,7 +411,7 @@ docker compose up -d --build</pre>
           through a reverse proxy to <code>127.0.0.1:8140</code> using the
           public path list below. Replace the local origin in the install tag
           with your public HTTPS origin. Keep the console behind the tunnel.
-          Back up the sites, events and stream volumes and verify recovery.
+          Back up the sites, events, and stream volumes. Then verify recovery.
         </p>
         <h3>Render with one container</h3>
         <p>
@@ -459,7 +459,7 @@ docker compose up -d --build</pre>
           </li>
           <li>
             Create a private API service from the repository Dockerfile. Set
-            DB_HOST, PG_HOST, QUEUE_HOST and STATE_HOST to the corresponding
+            DB_HOST, PG_HOST, QUEUE_HOST, and STATE_HOST to the corresponding
             private hosts. Add REGISTRATION_KEY, DB_PASSWORD, PG_PASSWORD,
             KV_PASSWORD and MCP_BACKEND_SECRET. Use
             <code>python -B -m app.migrate</code> as the
@@ -495,7 +495,7 @@ docker compose up -d --build</pre>
         <p>
           Allow only the following files and path prefixes through the tracker
           proxy. Keep all other routes private, especially registration, the
-          API, MCP and internal reports. Forward the browser Origin and request
+          API, MCP, and internal reports. Forward the browser Origin and request
           body unchanged. Check an allowed page and verify that the public host
           denies <code>/api/sites</code> and <code>/internal/reports</code>.
         </p>
@@ -516,7 +516,7 @@ docker compose up -d --build</pre>
         <p>
           <b>No views?</b> Match the exact origin, including scheme and port.
           Localhost and 127.0.0.1 differ. Use a web server instead of opening a
-          file. Check browser blocking, Global Privacy Control and Do Not Track.
+          file. Check browser blocking, Global Privacy Control, and Do Not Track.
         </p>
         <p>
           <b>Counts delayed?</b> A 202 response means queued. Allow time for

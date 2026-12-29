@@ -34,6 +34,10 @@ async def migrate():
             CREATE TABLE IF NOT EXISTS migrations(id text PRIMARY KEY)""")
         await db.execute("""
         CREATE TABLE IF NOT EXISTS accounts(id bigserial PRIMARY KEY,email text UNIQUE NOT NULL,password_hash text NOT NULL,operator boolean DEFAULT false);
+        ALTER TABLE accounts
+            ADD COLUMN IF NOT EXISTS display_name text NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS avatar text NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS theme text NOT NULL DEFAULT 'light' CHECK(theme IN ('light','dark'));
         CREATE TABLE IF NOT EXISTS members(site text REFERENCES sites(id),account bigint REFERENCES accounts(id),role text NOT NULL CHECK(role IN ('admin','viewer')),PRIMARY KEY(site,account));
         CREATE INDEX IF NOT EXISTS by_account ON members(account);
         CREATE TABLE IF NOT EXISTS invites(site text REFERENCES sites(id),email text,role text NOT NULL,digest text UNIQUE NOT NULL,expires timestamptz NOT NULL,issuer bigint REFERENCES accounts(id),PRIMARY KEY(site,email));

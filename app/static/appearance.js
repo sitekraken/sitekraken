@@ -1,4 +1,26 @@
 import { fieldError } from "./forms.js";
+export async function imagePNG(file, crop = false) {
+  if (
+    file.size > 2097152 ||
+    !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+  )
+    throw Error();
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 96;
+    const scale = 96 / (crop ? Math.min : Math.max)(bitmap.width, bitmap.height);
+    const width = bitmap.width * scale;
+    const height = bitmap.height * scale;
+    canvas
+      .getContext("2d")
+      .drawImage(bitmap, (96 - width) / 2, (96 - height) / 2, width, height);
+    return canvas.toDataURL().split(",")[1];
+  } finally {
+    bitmap.close();
+  }
+}
+
 export function appearance(site, type) {
   const name = type + "_icon",
     value = site[name] || "";
@@ -113,27 +135,9 @@ export function bindAppearance(form) {
       status.textContent = "Processing image…";
       file.setCustomValidity("Processing image…");
       try {
-        if (
-          count !== 1 ||
-          selected.size > 2097152 ||
-          !["image/png", "image/jpeg", "image/webp"].includes(selected.type)
-        )
-          throw Error();
-        const bitmap = await createImageBitmap(selected);
-        if (current !== revision) {
-          bitmap.close();
-          return;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 96;
-        const ratio = 96 / Math.max(bitmap.width, bitmap.height),
-          w = bitmap.width * ratio,
-          h = bitmap.height * ratio;
-        canvas
-          .getContext("2d")
-          .drawImage(bitmap, (96 - w) / 2, (96 - h) / 2, w, h);
-        bitmap.close();
-        update(canvas.toDataURL().split(",")[1], selected.name);
+        if (count !== 1) throw Error();
+        const value = await imagePNG(selected);
+        if (current === revision) update(value, selected.name);
       } catch {
         if (current === revision) {
           status.textContent = "";

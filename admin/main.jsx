@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Dashboard, Info, Picker } from "./Reports.jsx";
 import { Settings } from "./Settings.jsx";
 import { api, session } from "./api.js";
 import { AuthPage } from "./AuthPage.jsx";
+import { AccountMenu } from "./AccountMenu.jsx";
 import { modal, install } from "./dialogs.js";
 import { esc } from "../app/static/charts.js";
 import { toast } from "../app/static/forms.js";
@@ -59,6 +60,11 @@ function App() {
   const [error, setError] = useState("");
   const config = sites?.[site],
     admin = config?.role === "admin";
+  useLayoutEffect(() => {
+    if (!account.theme) return;
+    document.documentElement.dataset.theme = account.theme;
+    sessionStorage.setItem("sk-theme", account.theme);
+  }, [account.theme]);
   async function enter(selected) {
     const profile = await api("account");
     setAccount(profile);
@@ -166,35 +172,39 @@ function App() {
                 src="/logos/kraken-small.svg"
                 alt=""
               />
-              SiteKraken
+              <span className="wordmark">SiteKraken</span>
             </strong>
           </a>
-          <button
-            type="button"
-            className="admin-menu-toggle"
-            ref={menuToggle}
-            aria-controls="admin-actions"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
+          {admin && !creating && (
+            <button
+              type="button"
+              className="admin-menu-toggle"
+              ref={menuToggle}
+              aria-controls="admin-actions"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(!menuOpen)}
             >
-              <path
-                d={
-                  menuOpen ? "M6 6l12 12M18 6L6 18" : "M4 6h16M4 12h16M4 18h16"
-                }
-              />
-            </svg>
-            Menu
-          </button>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path
+                  d={
+                    menuOpen
+                      ? "M6 6l12 12M18 6L6 18"
+                      : "M4 6h16M4 12h16M4 18h16"
+                  }
+                />
+              </svg>
+              Menu
+            </button>
+          )}
           {config && !creating && (
             <div className="admin-site">
               <span className="slash">/</span>
@@ -240,10 +250,14 @@ function App() {
                 )}
               </>
             )}
-            <button className="black" id="auth" onClick={signOut}>
-              Sign out
-            </button>
           </div>
+          <AccountMenu
+            account={account}
+            update={(fields) =>
+              setAccount((current) => ({ ...current, ...fields }))
+            }
+            signOut={signOut}
+          />
         </div>
       </header>
       {account.unclaimed && (

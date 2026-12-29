@@ -2,13 +2,16 @@ import asyncio
 import hashlib
 import os
 import secrets
+from typing import Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from . import store
+from .images import square_png
+from .limits import throttle
 
 router = APIRouter()
 hasher = PasswordHasher()
@@ -89,10 +92,40 @@ async def registration():
 async def account(request: Request):
     return dict(
         await store.pool.fetchrow(
-            """SELECT coalesce(owner=$1,false) AS owner, owner IS NULL AS unclaimed FROM server_settings""",
+            """SELECT coalesce(s.owner=a.id,false) AS owner, s.owner IS NULL AS unclaimed,
+                      a.email, a.display_name, a.avatar, a.theme
+               FROM accounts a CROSS JOIN server_settings s WHERE a.id=$1""",
             request.state.uid,
         )
     )
+
+
+class Profile(BaseModel):
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    display_name: str | None = Field(default=None, max_length=80)
+    avatar: str | None = Field(default=None, max_length=65536)
+    theme: Literal["light", "dark"] | None = None
+
+    @field_validator("avatar")
+    @classmethod
+    def validate_avatar(cls, value):
+        return square_png(value)
+
+
+@router.patch("/api/account")
+async def update_account(request: Request, data: Profile):
+    uid = request.state.uid
+    if limited := await throttle(("profile", str(uid)), 30):
+        return limited
+    await store.pool.execute(
+        """UPDATE accounts SET display_name=coalesce($2,display_name),
+                  avatar=coalesce($3,avatar), theme=coalesce($4,theme) WHERE id=$1""",
+        uid,
+        data.display_name,
+        data.avatar,
+        data.theme,
+    )
+    return await account(request)
 
 
 def check_registration(setup, data):

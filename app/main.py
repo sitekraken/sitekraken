@@ -3,7 +3,6 @@ import base64
 import json
 import logging
 import secrets
-import struct
 import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -22,6 +21,7 @@ from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from redis.exceptions import RedisError
 
 from . import auth, clicks, mcp_config, metrics, store, stream, team, widget_events
+from .images import square_png
 from .limits import source, throttle
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -101,13 +101,7 @@ class Site(BaseModel):
     )
     @classmethod
     def icon(cls, value):
-        if value:
-            data = base64.b64decode(value, validate=True)
-            if not data.startswith(
-                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", 96, 96)
-            ) or not data.endswith(b"IEND\xaeB`\x82"):
-                raise ValueError("Expected a 96px PNG icon")
-        return value
+        return square_png(value)
 
     mcp: bool = False
 

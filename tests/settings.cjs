@@ -21,14 +21,27 @@ const assert = require("node:assert/strict");
       data: { name: "Test icons", origins: ["https://example.org"] },
     });
     const { id } = await site.json();
-    await p.addInitScript(
-      (token) => sessionStorage.setItem("sk-session", token),
-      token,
-    );
+    await p.addInitScript((token) => {
+      if (sessionStorage.getItem("test-session-seeded")) return;
+      sessionStorage.setItem("test-session-seeded", "true");
+      sessionStorage.setItem("sk-session", token);
+    }, token);
     await p.goto(base + "/settings?site=" + id);
     const active = (key) =>
       p.waitForSelector('nav a[aria-current="location"][href="#' + key + '"]');
     await active("general");
+    const bannerStatus = p
+      .locator("#banner .settings-heading")
+      .getByRole("status");
+    const consent = p.getByRole("switch", {
+      name: "Require consent before tracking",
+    });
+    assert.equal(await bannerStatus.innerText(), "Disabled");
+    await consent.check();
+    assert.equal(await bannerStatus.innerText(), "Enabled");
+    await consent.uncheck();
+    assert.equal(await bannerStatus.innerText(), "Disabled");
+    await consent.check();
     assert.equal(
       await p.locator("header #team, header img[src*='users.svg']").count(),
       0,
@@ -94,6 +107,7 @@ const assert = require("node:assert/strict");
     await p.getByText("Settings saved").waitFor();
     await p.reload();
     await p.waitForSelector("#team .member");
+    assert.equal(await bannerStatus.innerText(), "Enabled");
     assert.equal(await p.locator('.appearance img[src^="data:"]').count(), 2);
     await p.click("#feedback .reset-icon");
     assert.equal(await p.locator('.appearance img[src^="data:"]').count(), 1);
@@ -140,6 +154,94 @@ const assert = require("node:assert/strict");
       .click();
     await p.locator("#remove-oauth-form button").click();
     await p.getByText("MCP OAuth settings removed").waitFor();
+    const accountMenu = p.getByRole("button", {
+      name: "Account menu",
+      exact: true,
+    });
+    await accountMenu.click();
+    assert.equal(await accountMenu.getAttribute("aria-expanded"), "true");
+    await p.keyboard.press("Escape");
+    assert.equal(await accountMenu.getAttribute("aria-expanded"), "false");
+    const profileAPI = base + "/api/account";
+    const headers = { Authorization: "Bearer " + token };
+    const saved = await (await p.request.get(profileAPI, { headers })).json();
+    try {
+      await accountMenu.click();
+      const theme = saved.theme === "light" ? "dark" : "light";
+      await Promise.all([
+        p.waitForResponse(
+          (r) =>
+            r.url() === profileAPI &&
+            r.request().method() === "PATCH" &&
+            r.ok(),
+        ),
+        p.getByRole("button", { name: `Switch to ${theme} mode` }).click(),
+      ]);
+      await p.evaluate(() => sessionStorage.removeItem("sk-theme"));
+      await p.reload();
+      await p.waitForSelector(`html[data-theme="${theme}"]`);
+      await accountMenu.click();
+      await p.getByRole("button", { name: "Edit profile" }).click();
+      const profile = p.locator("#profile-form");
+      await profile.getByLabel("Display name").fill("Example Analyst");
+      const target = profile.locator(".photo-upload");
+      await target.evaluate((label, image) => {
+        const files = new DataTransfer();
+        files.items.add(
+          new File(
+            [Uint8Array.from(atob(image), (c) => c.charCodeAt(0))],
+            "dropped-profile.png",
+            { type: "image/png" },
+          ),
+        );
+        label.dispatchEvent(
+          new DragEvent("drop", { bubbles: true, dataTransfer: files }),
+        );
+      }, png);
+      await profile.locator('.account-avatar img[src^="data:"]').waitFor();
+      await profile.getByRole("button", { name: "Remove photo" }).click();
+      const chooser = p.waitForEvent("filechooser");
+      await target.click();
+      await (
+        await chooser
+      ).setFiles({
+        name: "profile.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(png, "base64"),
+      });
+      await profile.locator('.account-avatar img[src^="data:"]').waitFor();
+      await profile.getByRole("button", { name: "Save profile" }).click();
+      await p.getByText("Profile saved").waitFor();
+      await p.reload();
+      await accountMenu.locator('.account-avatar img[src^="data:"]').waitFor();
+      await accountMenu.click();
+      await p.getByText("Example Analyst", { exact: true }).waitFor();
+      await p.getByRole("button", { name: "Edit profile" }).click();
+      await profile.getByRole("button", { name: "Remove photo" }).click();
+      await profile.getByRole("button", { name: "Save profile" }).click();
+      await p.getByText("Profile saved").waitFor();
+      assert.equal(await accountMenu.locator(".account-avatar img").count(), 0);
+      await accountMenu.click();
+      await p.getByRole("button", { name: "Sign out", exact: true }).click();
+      await p.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+    } finally {
+      const credentials = {
+        email: "owner@example.org",
+        password: process.env.TEST_OWNER_PASSWORD,
+      };
+      const { token: resetToken } = await (
+        await p.request.post(base + "/api/session", { data: credentials })
+      ).json();
+      const result = await p.request.patch(profileAPI, {
+        headers: { Authorization: "Bearer " + resetToken },
+        data: {
+          display_name: saved.display_name,
+          avatar: saved.avatar,
+          theme: saved.theme,
+        },
+      });
+      assert.ok(result.ok());
+    }
     assert.deepEqual(errors, []);
     console.log(
       "Verified desktop and mobile navigation, icon selection, drops, errors, persistence, reset and team invitations",

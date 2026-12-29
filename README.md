@@ -96,7 +96,7 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 | --- | --- |
 | No visitors | Match the exact website address in allowed origins. `localhost` and `127.0.0.1` are different. |
 | No page views | Check whether the browser blocked the script or has Global Privacy Control or Do Not Track enabled. |
-| What does Bounce rate mean? | The percentage of visits without 10 seconds of visible time, a second path, a tracked click or a halfway scroll. It uses tab storage and works with cookies off. |
+| What does Bounce rate mean? | The percentage of visits without 10 seconds of visible time, a second path, a tracked click, or a halfway scroll. It uses tab storage and works with cookies off. |
 | What does Peak daily views mean? | The busiest UTC day in the selected period, measured in page views. It works without cookies. |
 | Dashboard won't open | Run `docker compose ps` and check the [health endpoint](http://127.0.0.1:8140/health). |
 | Reports stopped updating | Run `docker compose logs --tail 50 worker` to check event processing. |
@@ -110,9 +110,9 @@ Click **Overview** to switch reports. Detailed reports cover 90 days. **Traffic 
 - **Settings → Team** lets you invite a viewer or admin. Viewers can read reports and feedback. Admins can also change settings and manage members. Share the invitation link privately. It expires in seven days. Change a member’s role before or after they join using the dropdown beside their email.
 - **MCP** lets a compatible AI assistant read aggregate reports. Use a shared token or configure OAuth as the server owner under **Settings → MCP connection**. Authorized credentials can read every MCP-enabled site. See the [connection guide](http://127.0.0.1:8140/docs/#ai-setup).
 
-See [tracking and privacy](docs/tracking.md) for more on cookies, clicks and single-page apps.
+See [tracking and privacy](docs/tracking.md) for more on cookies, clicks, and single-page apps.
 
-## Stop, restart or upgrade
+## Stop, restart, or upgrade
 
 Run these commands from the project folder.
 
@@ -123,7 +123,7 @@ Run these commands from the project folder.
 | Check the services | `docker compose ps` |
 | View recent logs | `docker compose logs --tail 50` |
 
-**Before upgrading**, back up `.env` and the Docker volumes for PostgreSQL, ClickHouse and the event queue. Avoid `docker compose down -v` because it deletes these volumes.
+**Before upgrading**, back up `.env` and the Docker volumes for PostgreSQL, ClickHouse, and the event queue. Avoid `docker compose down -v` because it deletes these volumes.
 
 **Upgrading an installation that already has accounts?** Set `OWNER_EMAIL` in `.env` to an existing account you control before upgrading. Check the account carefully because email addresses are unverified. Existing users keep their site roles. Until an owner is assigned, nobody can add websites. The migration ignores this setting once ownership is assigned.
 
@@ -137,7 +137,7 @@ docker compose up -d --no-build --wait
 docker compose ps
 ```
 
-The database migration runs automatically. See the [operations guide](docs/operations.md) for scaling, monitoring and retrying failed writes.
+The database migration runs automatically. See the [operations guide](docs/operations.md) for scaling, monitoring, and retrying failed writes.
 
 ## License
 

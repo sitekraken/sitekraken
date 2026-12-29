@@ -175,7 +175,7 @@ export function PathFlow({ flow }) {
             transitions
           </>
         ) : (
-          "Hover, tap or focus a band to see its page paths and count."
+          "Hover, tap, or focus a band to see its page paths and count."
         )}
       </p>
     </>

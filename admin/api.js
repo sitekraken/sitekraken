@@ -5,6 +5,7 @@ export const session = {
   clear() {
     sessionStorage.removeItem("sk-session");
     sessionStorage.removeItem("sk-site");
+    sessionStorage.removeItem("sk-theme");
   },
 };
 export async function api(

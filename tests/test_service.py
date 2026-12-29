@@ -58,6 +58,43 @@ class ServiceTests(unittest.TestCase):
         cls.viewer = {"Authorization": "Bearer " + result["token"]}
         cls.users.append((email, cls.viewer))
 
+    def test_profile_preferences(self):
+        path = "/api/account"
+        before = self.http.get(path, headers=self.viewer).json()
+        self.assertEqual(self.http.patch(path, json={"theme": "dark"}).status_code, 401)
+        try:
+            result = self.http.patch(
+                path,
+                headers=self.viewer,
+                json={"display_name": " Report viewer ", "theme": "dark"},
+            )
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["display_name"], "Report viewer")
+            self.assertEqual(result.json()["theme"], "dark")
+            self.assertFalse(result.json()["owner"])
+            self.assertEqual(
+                self.http.patch(
+                    path, headers=self.viewer, json={"avatar": "invalid"}
+                ).status_code,
+                422,
+            )
+            self.assertEqual(
+                self.http.patch(
+                    path, headers=self.viewer, json={"email": "other@example.org"}
+                ).status_code,
+                422,
+            )
+            self.assertNotEqual(
+                self.http.get(path, headers=self.admin).json()["display_name"],
+                "Report viewer",
+            )
+        finally:
+            self.http.patch(
+                path,
+                headers=self.viewer,
+                json={"display_name": before["display_name"], "theme": before["theme"]},
+            ).raise_for_status()
+
     def test_registration(self):
         data = {
             "email": secrets.token_hex(10) + "@example.org",

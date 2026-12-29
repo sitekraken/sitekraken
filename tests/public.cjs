@@ -66,7 +66,63 @@ const base = origin + prefix;
           url + " overflow",
         );
         assert.equal(await p.getByText(/^(sign in|register)$/i).count(), 0);
+        assert.equal(
+          await p
+            .locator("header")
+            .getByRole("link", { name: /^(Features|Self-hosting)$/ })
+            .count(),
+          0,
+        );
+        assert.ok(
+          await p.evaluate(async () => {
+            const family = "Google Sans";
+            const loaded = await document.fonts.load(
+              '400 16px "' + family + '"',
+            );
+            const usesFont = (el) =>
+              getComputedStyle(el)
+                .fontFamily.split(",")[0]
+                .replaceAll('"', "") === family;
+            return (
+              loaded.length > 0 &&
+              usesFont(document.body) &&
+              usesFont(document.querySelector("header .wordmark"))
+            );
+          }),
+          url + " typography",
+        );
         if (url === "/") {
+          assert.equal(await p.locator(".jump").isVisible(), false);
+          const changeTheme = (mode) =>
+            p.getByRole("button", { name: `Switch to ${mode} mode` }).click();
+          const lightBackground = await p
+            .locator("body")
+            .evaluate((el) => getComputedStyle(el).backgroundColor);
+          await changeTheme("dark");
+          await p.waitForSelector('html[data-theme="dark"]');
+          assert.notEqual(
+            await p
+              .locator("body")
+              .evaluate((el) => getComputedStyle(el).backgroundColor),
+            lightBackground,
+          );
+          await p.reload();
+          await p.waitForSelector('html[data-theme="dark"]');
+          if (width === 390) {
+            await p.setViewportSize({ width: 320, height: 800 });
+            assert.equal(
+              await p.evaluate(() => document.documentElement.scrollWidth),
+              320,
+            );
+            await p.setViewportSize({ width, height: 800 });
+          }
+          await changeTheme("light");
+          assert.equal(
+            await p
+              .locator("body")
+              .evaluate((el) => getComputedStyle(el).backgroundColor),
+            lightBackground,
+          );
           await p
             .getByRole("heading", { name: "Post a sitewide alert" })
             .waitFor();
@@ -79,6 +135,53 @@ const base = origin + prefix;
               .getAttribute("href");
             assert.equal(await p.locator(href + " + .widget-card").count(), 1);
           }
+          await p.waitForSelector('.widget-stack[data-stacked="true"]');
+          for (const name of ["Feedback", "Website tools"]) {
+            const link = widgetNav.getByRole("link", { name, exact: true });
+            await link.click();
+            await p.waitForFunction((text) => {
+              const active = document.querySelector(
+                '.widget-pages [aria-current="location"]',
+              );
+              if (active?.textContent !== text) return false;
+              const marker = document.querySelector(active.hash);
+              const card = marker.nextElementSibling;
+              return (
+                Math.abs(
+                  card.getBoundingClientRect().top -
+                    parseFloat(getComputedStyle(card).top),
+                ) < 2
+              );
+            }, name);
+            if (name === "Feedback") {
+              await p.evaluate(() => window.scrollBy(0, 20));
+              await p.waitForFunction(() => {
+                const analytics =
+                  document.querySelector(
+                    "#widget-analytics",
+                  ).nextElementSibling;
+                const feedback =
+                  document.querySelector("#widget-feedback").nextElementSibling;
+                const front = feedback.getBoundingClientRect();
+                const back = analytics.getBoundingClientRect();
+                return (
+                  Math.abs(front.top - back.top - 8) < 2 &&
+                  Math.abs(front.height - back.height) < 2 &&
+                  feedback.contains(
+                    document.elementFromPoint(
+                      front.left + front.width / 2,
+                      front.top + 30,
+                    ),
+                  )
+                );
+              });
+            }
+          }
+          await p.setViewportSize({ width, height: 420 });
+          await p.waitForFunction(
+            () => !document.querySelector(".widget-stack").dataset.stacked,
+          );
+          await p.setViewportSize({ width, height: 800 });
           assert.equal(await p.locator("#comparison").count(), 0);
           const prompt = (await p.locator("#prompt-text").innerText()).trim();
           for (const [name, host, path] of [

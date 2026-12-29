@@ -3,31 +3,82 @@ const $ = (selector) => document.querySelector(selector);
 const jump = $(".jump");
 const anchors = Array.from(jump.querySelectorAll("a"));
 const widgetPages = $(".widget-pages");
-const widgetLinks = Array.from(widgetPages.querySelectorAll("a"));
-widgetPages.parentElement
-  .querySelectorAll(".widget-card")
-  .forEach((card, index) => {
-    card.style.setProperty("--widget-layer", index);
-  });
+const widgetStack = widgetPages.parentElement;
+const widgetSteps = Array.from(
+  widgetPages.querySelectorAll("a"),
+  (link, index) => {
+    const marker = $(link.hash);
+    const card = marker.nextElementSibling;
+    for (const element of [marker, card])
+      element.style.setProperty("--widget-layer", index);
+    return { link, marker, card };
+  },
+);
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 let currentWidget = widgetPages.querySelector("[aria-current]");
-function highlightWidget() {
-  const activationLine = Math.max(
-    widgetPages.getBoundingClientRect().bottom + 46,
-    innerHeight * 0.25,
-  );
-  const active =
-    widgetLinks.findLast(
-      (link) => $(link.hash).getBoundingClientRect().top <= activationLine,
-    ) || widgetLinks[0];
-  if (active === currentWidget) return;
-  currentWidget?.removeAttribute("aria-current");
-  currentWidget = active;
-  active.setAttribute("aria-current", "location");
+let widgetTop = 0;
+let layoutFrame, highlightFrame;
+
+function layoutWidgets() {
+  layoutFrame = 0;
+  delete widgetStack.dataset.stacked;
+  const jumpStyle = getComputedStyle(jump);
+  const navTop =
+    !jump.hidden && jumpStyle.position === "sticky"
+      ? jump.offsetHeight + parseFloat(jumpStyle.top) + 12
+      : 8;
+  widgetTop = navTop + widgetPages.offsetHeight + 16;
+  const height = Math.max(...widgetSteps.map(({ card }) => card.offsetHeight));
+  widgetStack.style.setProperty("--widget-pages-top", navTop + "px");
+  widgetStack.style.setProperty("--widget-card-top", widgetTop + "px");
+  widgetStack.style.setProperty("--widget-card-height", height + "px");
+  if (
+    motion.matches &&
+    widgetTop + height + (widgetSteps.length - 1) * 8 + 16 <= innerHeight
+  )
+    widgetStack.dataset.stacked = "true";
+  highlightWidget();
 }
-highlightWidget();
-window.addEventListener("scroll", highlightWidget, { passive: true });
-window.addEventListener("resize", highlightWidget);
+
+function scheduleWidgetLayout() {
+  if (!layoutFrame) layoutFrame = requestAnimationFrame(layoutWidgets);
+}
+
+function highlightWidget() {
+  const stacked = widgetStack.dataset.stacked === "true";
+  const step =
+    widgetSteps.findLast(
+      ({ marker }, index) =>
+        marker.getBoundingClientRect().top <=
+        (stacked ? widgetTop + 8 * index + 1 : innerHeight * 0.35),
+    ) || widgetSteps[0];
+  if (step.link === currentWidget) return;
+  currentWidget?.removeAttribute("aria-current");
+  currentWidget = step.link;
+  currentWidget.setAttribute("aria-current", "location");
+}
+layoutWidgets();
+const widgetLayout = new ResizeObserver(scheduleWidgetLayout);
+for (const element of [
+  jump,
+  widgetPages,
+  ...widgetSteps.flatMap(({ card }) => [...card.children]),
+])
+  widgetLayout.observe(element);
+motion.addEventListener("change", scheduleWidgetLayout);
+window.addEventListener("resize", scheduleWidgetLayout);
 window.addEventListener("hashchange", highlightWidget);
+window.addEventListener(
+  "scroll",
+  () => {
+    if (highlightFrame) return;
+    highlightFrame = requestAnimationFrame(() => {
+      highlightFrame = 0;
+      highlightWidget();
+    });
+  },
+  { passive: true },
+);
 let current;
 function highlight() {
   const active =
@@ -41,9 +92,11 @@ function highlight() {
   jump.scrollLeft =
     active.offsetLeft - (jump.clientWidth - active.clientWidth) / 2;
 }
-highlight();
-window.addEventListener("scroll", highlight, { passive: true });
-window.addEventListener("resize", highlight);
+if (!jump.hidden) {
+  highlight();
+  window.addEventListener("scroll", highlight, { passive: true });
+  window.addEventListener("resize", highlight);
+}
 // Animate once on entry. Content stays visible without motion or scripting.
 if (
   "IntersectionObserver" in window &&

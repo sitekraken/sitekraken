@@ -158,14 +158,14 @@ const assert = require("node:assert/strict");
     await guest.fill("[name=email]", email);
     await guest.fill("[name=password]", randomUUID());
     await guest.click(".auth-card form button.black");
-    await guest.getByRole("button", { name: "Sign out" }).waitFor();
+    await guest.getByRole("button", { name: "Account menu" }).waitFor();
     assert.equal(new URL(guest.url()).hash, "");
     assert.equal(
       await guest.locator("#server,#create,#team,#settings").count(),
       0,
     );
     await guest.reload();
-    await guest.waitForSelector("#auth");
+    await guest.getByRole("button", { name: "Account menu" }).click();
     await guest.click("#auth");
     await guest.getByRole("heading", { name: "Sign in" }).waitFor();
     assert.equal(await guest.locator("#reports").count(), 0);

@@ -370,7 +370,7 @@ export function chart(data, n, width) {
   return `<div class="legend"><i></i>Page views${bounce ? '<i style="background:#8950d4"></i>Bounce rate' : ""}</div><small>Peak daily views · ${fmt(peakViews(data))}</small>
   <svg class="chart" viewBox="0 -10 ${w} 264" role="img" aria-label="Daily page views${bounce ? " and bounce rate" : ""}">
   <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="var(--views)" stop-opacity=".2"/><stop offset="1" stop-color="var(--views)" stop-opacity="0"/></linearGradient></defs>
-  ${[0, 1, 2, 3, 4].map((i) => `<path stroke="#e6e6e6" stroke-dasharray="4 4" d="M48 ${(h * i) / 4}H${w - 46}"/><text y="${(h * i) / 4 + 4}">${fmt((max * (4 - i)) / 4)}</text>`).join("")}
+  ${[0, 1, 2, 3, 4].map((i) => `<path stroke="var(--rule, #e6e6e6)" stroke-dasharray="4 4" d="M48 ${(h * i) / 4}H${w - 46}"/><text y="${(h * i) / 4 + 4}">${fmt((max * (4 - i)) / 4)}</text>`).join("")}
   <path fill="url(#shade)" d="${line("views")} V220 H48Z"/>
   <path d="${line("views")}" fill="none" stroke="var(--views)" stroke-width="2.5" stroke-linejoin="round"/>
   ${bounce}
@@ -403,7 +403,7 @@ export function render(data, n, overviewOnly = false) {
       "",
     )}</div><div class="trend">Traffic over time</div><div class="plot"></div></article>
   ${card("Top pages", bars(data.path, "path"))}${card("Referrers", bars(data.ref, "ref"))}
-  ${card("Visitor locations", `<svg class="map" viewBox="0 0 640 295" aria-label="Estimated views by country">${world.map(([code, path]) => `<path d="${path}" stroke="white" stroke-width=".7" fill="${countries[code] ? "var(--countries)" : "#e9edf1"}" fill-opacity="${countries[code] ? 0.28 + 0.72 * Math.sqrt(countries[code] / data.country[0].n) : 1}"><title>${code ? names.of(code) : "Region"} · ${countries[code] || 0}</title></path>`).join("")}</svg><p>Estimated from browser time zones · Top 20 countries</p>`)}
+  ${card("Visitor locations", `<svg class="map" viewBox="0 0 640 295" aria-label="Estimated views by country">${world.map(([code, path]) => `<path d="${path}" stroke="var(--surface, white)" stroke-width=".7" fill="${countries[code] ? "var(--countries)" : "var(--edge, #e9edf1)"}" fill-opacity="${countries[code] ? 0.28 + 0.72 * Math.sqrt(countries[code] / data.country[0].n) : 1}"><title>${code ? names.of(code) : "Region"} · ${countries[code] || 0}</title></path>`).join("")}</svg><p>Estimated from browser time zones · Top 20 countries</p>`)}
   ${card("Countries", bars(data.country, "country"))}
   ${card(
     "Activity by hour",

@@ -358,7 +358,7 @@ async function main() {
       await dashboard.fill("[name=password]", credentials.password);
       await dashboard.click(".auth-card form button.black");
       await dashboard
-        .getByRole("button", { name: "Sign out", exact: true })
+        .getByRole("button", { name: "Account menu", exact: true })
         .waitFor();
       await dashboard
         .locator(".clicks")
@@ -374,7 +374,7 @@ async function main() {
       await dashboard.click("#settings");
       const switches = dashboard.getByRole("switch");
       await switches.first().waitFor();
-      assert.equal(await switches.count(), 11);
+      assert.equal(await switches.count(), 10);
       const access = dashboard.locator('[name="accessibility"]');
       const initial = await access.isChecked();
       await access.press("Space");

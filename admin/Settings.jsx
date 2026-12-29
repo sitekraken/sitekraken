@@ -176,6 +176,7 @@ function McpConnection() {
 
 export function Settings({ id, config: initial = defaults, onSave }) {
   const config = useRef(initial).current;
+  const [bannerEnabled, setBannerEnabled] = useState(Boolean(config.banner));
   const create = id === "new";
   const ref = useRef(null);
   useLayoutEffect(() => {
@@ -219,13 +220,14 @@ export function Settings({ id, config: initial = defaults, onSave }) {
       btn.disabled = false;
     }
   }
-  const toggle = (name, label) => (
+  const toggle = (name, label, onChange) => (
     <label className="toggle">
       {label}
       <input
         type="checkbox"
         role="switch"
         name={name}
+        onChange={onChange}
         defaultChecked={
           config[name] ?? ["clicks", "rating_enabled"].includes(name)
         }
@@ -279,7 +281,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 "Group widgets under one Website tools button",
               )}
               <p>
-                Combines enabled Accessibility, Feedback and Cookie settings
+                Combines enabled Accessibility, Feedback, and Cookie settings
                 controls. Cookie settings appears after a visitor makes a choice
                 in the built-in banner.
               </p>
@@ -319,7 +321,9 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 browser on repeat visits for visitor counts. Page views and
                 bounce rate work with it off.
               </p>
-              {toggle("banner", "Require consent before tracking")}
+              {toggle("banner", "Require consent before tracking", (e) =>
+                setBannerEnabled(e.target.checked),
+              )}
               <p>
                 When enabled, visitors must allow tracking before SiteKraken
                 records activity. This also applies when visitor cookies are
@@ -332,13 +336,22 @@ export function Settings({ id, config: initial = defaults, onSave }) {
               </p>
               {toggle("journeys", "Track visitor journeys")}
               <p>
-                Link pages, clicks, sections and scroll depth in one tab. If you
+                Link pages, clicks, sections, and scroll depth in one tab. If you
                 use an external consent manager, load the tracker after
                 approval.
               </p>
             </article>
             <article id="banner">
-              <h2>Cookie banner</h2>
+              <div className="settings-heading">
+                <h2>Cookie banner</h2>
+                <span
+                  className="settings-status"
+                  data-enabled={bannerEnabled}
+                  role="status"
+                >
+                  {bannerEnabled ? "Enabled" : "Disabled"}
+                </span>
+              </div>
               <p>
                 When the built-in banner is enabled, visitors can reopen it
                 after accepting or declining.
@@ -365,8 +378,9 @@ export function Settings({ id, config: initial = defaults, onSave }) {
               <h2>Accessibility</h2>
               {toggle("accessibility", "Accessibility controls")}
               <p>
-                Count opens, changes and options active at close without visitor
-                IDs.
+                See how often visitors open the accessibility panel, which settings
+                they change, and which options are still on when they close it.
+                Reports show totals without storing visitor IDs.
               </p>
               {side("accessibility_side", "Bottom ", "left")}
               {field(
@@ -430,7 +444,7 @@ export function Settings({ id, config: initial = defaults, onSave }) {
                 }}
               />
               <p>
-                Track opens, available rating clicks, send attempts and
+                Track opens, available rating clicks, send attempts, and
                 successful submissions.
               </p>
             </article>
