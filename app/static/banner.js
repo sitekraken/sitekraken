@@ -11,7 +11,7 @@ export function bannerCopy(config = {}) {
       : "Website analytics",
     banner_message: config.cookies
       ? "With your permission, we measure how this website is used and use a cookie to recognize returning visits."
-      : "With your permission, we measure how this website is used. We use tab storage for visit analytics.",
+      : "We use optional analytics to understand how visitors use our website and improve your experience. You can allow or decline analytics below.",
     banner_allow: config.cookies ? "Accept cookies" : "Allow analytics",
     banner_decline: "Decline",
   };
