@@ -49,8 +49,7 @@ export function AuthPage({ policy, invitation, onLogin }) {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">
         <div className="auth-brand">
-          <img src="/logos/kraken-small.svg" alt="" />
-          <span className="wordmark">SiteKraken</span>
+          <img className="brand-roundel" src="/logos/kraken-roundel.svg" alt="SiteKraken" />
         </div>
         <h1 id="auth-title">{title}</h1>
         {setup ? (

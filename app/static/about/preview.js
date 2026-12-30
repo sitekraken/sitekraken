@@ -1,4 +1,4 @@
-import { sample, chart, world, bounceRate } from "../charts.js";
+import { sample, demoData, demoHistory, chart, world, bounceRate } from "../charts.js";
 const $ = (selector) => document.querySelector(selector);
 const header = $(".marketing-header");
 const jump = $(".jump");
@@ -154,13 +154,14 @@ if (
     if (block.getBoundingClientRect().top >= innerHeight) reveal.observe(block);
   }
 }
+const history = demoHistory();
 let data, days;
 function draw() {
   $("#graph").innerHTML = chart(data, days, $("#graph").clientWidth);
 }
 function show(n) {
   days = n;
-  data = sample(n);
+  data = sample(n, history);
   const { views, pages, countries } = data.total[0];
   $("#totals").replaceChildren();
   for (const [title, value] of Object.entries({
@@ -181,9 +182,10 @@ show(30);
 for (const button of document.querySelectorAll("[data-days]"))
   button.onclick = () => show(Number(button.dataset.days));
 new ResizeObserver(draw).observe($("#graph"));
+const peakHour = Math.max(1, ...data.heat.map(({ n }) => n));
 for (const { n } of data.heat) {
   const cell = document.createElement("i");
-  cell.style.opacity = 0.07 + (0.9 * n) / 90;
+  cell.style.opacity = 0.07 + (0.9 * n) / peakHour;
   $("#heat").append(cell);
 }
 const counts = new Map(data.country.map(({ label, n }) => [label, n]));
@@ -216,22 +218,31 @@ for (const button of document.querySelectorAll("[data-mode]")) {
     );
 }
 
+const example = demoData(30, history);
+$("#sample-clicks").replaceChildren(...example.clicks.slice(0, 3).map(({ target, hits }) => {
+  const row = document.createElement("span");
+  const count = document.createElement("b");
+  count.textContent = hits.toLocaleString("en-US");
+  row.append(target, count);
+  return row;
+}));
+const percent = (count) => Math.round(count * 100 / example.total[0].views) + "%";
+const pageName = (path) => path === "/" ? "The home page" : path;
 const topics = {
   path: [
     "Which pages got the most views?",
-    "The home page led with 38% of views. Pricing came next at 24%.",
+    `${pageName(example.path[0].label)} led with ${percent(example.path[0].n)} of views. ${pageName(example.path[1].label)} came next at ${percent(example.path[1].n)}.`,
   ],
   ref: [
     "Where did traffic come from?",
-    "Direct accounted for 43% of views. Google was the largest named referrer at 32%.",
+    `${example.ref[0].label} accounted for ${percent(example.ref[0].n)} of views. ${example.ref[1].label} was the largest named referrer at ${percent(example.ref[1].n)}.`,
   ],
   device: [
     "Which device size was most common?",
-    "Desktop accounted for 61% of views. Mobile and tablet widths made up the remaining 39%.",
+    `${example.device[0].label} accounted for ${percent(example.device[0].n)} of views. Mobile and tablet widths made up the remaining ${percent(example.total[0].views - example.device[0].n)}.`,
   ],
 };
 const chat = $(".conversation");
-const example = sample(30);
 function ask(key) {
   const [question, answer] = topics[key];
   $("#question").textContent = question;

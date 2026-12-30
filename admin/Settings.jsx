@@ -17,7 +17,9 @@ const defaults = {
   label: "Feedback",
   prompt: "How was your experience?",
   brand: "SiteKraken",
+  brand_url: "https://sitekraken.com",
   accessibility_brand: "SiteKraken",
+  accessibility_brand_url: "https://sitekraken.com",
   clicks: true,
 };
 const toggles = [
@@ -142,9 +144,10 @@ function McpConnection({ site }) {
   );
 }
 
-export function Settings({ id, config: initial = defaults, owner, overviewHref, onCreate, onSave }) {
+export function Settings({ id, config: initial = defaults, overviewHref, onCreate, onSave }) {
   const config = useRef(initial).current;
   const [bannerEnabled, setBannerEnabled] = useState(Boolean(config.banner));
+  const [ratingEnabled, setRatingEnabled] = useState(config.rating_enabled ?? true);
   const [dirty, setDirty] = useState(false);
   const [retentionMode, setRetentionMode] = useState(
     config.retention_days === 0 ? "unlimited" : config.retention_days ? "custom" : "default",
@@ -199,7 +202,8 @@ export function Settings({ id, config: initial = defaults, owner, overviewHref, 
       const values = formValues(form),
         body = Object.fromEntries(values);
       const submitted = JSON.stringify(Array.from(values));
-      body.rating_scale = Number(body.rating_scale);
+      body.rating_min = Number(body.rating_min || config.rating_min || 1);
+      body.rating_scale = Number(body.rating_scale || config.rating_scale || 5);
       body.retention_days = body.retention_mode === "custom"
         ? Number(body.retention_days)
         : body.retention_mode === "unlimited" ? 0 : null;
@@ -402,7 +406,7 @@ export function Settings({ id, config: initial = defaults, owner, overviewHref, 
                 approval.
               </p>
             </article>
-            {!create && <AuditLog site={id} owner={owner} />}
+            {!create && <AuditLog />}
             <article id="banner">
               <div className="settings-heading">
                 <h2>Cookie banner</h2>
@@ -461,21 +465,28 @@ export function Settings({ id, config: initial = defaults, owner, overviewHref, 
               {field("label", "Button label", 32)}
               {field("prompt", "Question", 120)}
               {brandFields("brand", "Brand · blank to hide")}
-              {toggle("rating_enabled", "Show numeric rating")}
-              <div className="rating-options">
+              {toggle("rating_enabled", "Show rating", (e) => setRatingEnabled(e.target.checked))}
+              <div className="rating-options" hidden={!ratingEnabled}>
                 <label>
-                  Rating scale
+                  Rating display
                   <select
-                    name="rating_scale"
-                    defaultValue={config.rating_scale ?? 5}
+                    name="rating_style"
+                    defaultValue={config.rating_style ?? "numbers"}
                   >
-                    {Array.from({ length: 9 }, (_, i) => (
-                      <option key={i} value={i + 2}>
-                        1 to {i + 2}
-                      </option>
-                    ))}
+                    <option value="numbers">Numbers</option>
+                    <option value="stars">Stars</option>
                   </select>
                 </label>
+                <div className="caption-fields">
+                  <label>
+                    Minimum rating
+                    <input type="number" name="rating_min" min="1" max="10" required defaultValue={config.rating_min ?? 1} />
+                  </label>
+                  <label>
+                    Maximum rating
+                    <input type="number" name="rating_scale" min="1" max="10" required defaultValue={config.rating_scale ?? 5} />
+                  </label>
+                </div>
                 <div className="caption-fields">
                   <label>
                     Lowest rating label
@@ -496,7 +507,7 @@ export function Settings({ id, config: initial = defaults, owner, overviewHref, 
                     />
                   </label>
                 </div>
-                <p>Earlier feedback keeps its original scale.</p>
+                <p>Choose at least three rating values. Earlier feedback keeps its original scale.</p>
               </div>
               {side("side", "", "right")}
               <div

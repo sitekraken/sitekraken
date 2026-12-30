@@ -102,7 +102,7 @@ async def report_rows(site, days, query, **params):
 
 async def report(site_id, days, feedback=False):
     journeys = feedback and (await site(site_id)).get("journeys", False)
-    key = f"report:v9:{int(journeys)}:{site_id}:{days}:{int(feedback)}:{datetime.now(UTC).date()}"
+    key = f"report:v10:{int(journeys)}:{site_id}:{days}:{int(feedback)}:{datetime.now(UTC).date()}"
     if cached := await state.get(key):
         return json.loads(cached)
     start = time.monotonic()
@@ -142,7 +142,7 @@ async def report(site_id, days, feedback=False):
         )
         queries["widgets"] = widget_counts + " GROUP BY kind,target ORDER BY n DESC,target"
         queries["feedback"] = (
-            "SELECT ts,message,rating,rating_scale,path FROM events "
+            "SELECT ts,message,rating,greatest(events.rating_min,1) AS rating_min,rating_scale,path FROM events "
             + where
             + " AND kind='feedback' ORDER BY ts DESC LIMIT 50"
         )
@@ -239,9 +239,9 @@ async def feedback_report(site, days):
     ratings, interactions = await asyncio.gather(
         report_rows(
             site, days,
-            "SELECT rating,rating_scale,count() n FROM events "
+            "SELECT rating,greatest(events.rating_min,1) AS rating_min,rating_scale,count() n FROM events "
             + recent
-            + " AND kind='feedback' GROUP BY rating,rating_scale ORDER BY rating_scale,rating",
+            + " AND kind='feedback' GROUP BY rating,rating_min,rating_scale ORDER BY rating_scale,rating_min,rating",
         ),
         report_rows(
             site, days, widget_counts + " AND kind='feedback_widget' GROUP BY kind,target ORDER BY n DESC,target",

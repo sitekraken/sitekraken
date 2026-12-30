@@ -7,13 +7,13 @@
     <script src="/site-menu.js"></script>
     <link rel="stylesheet" href="/public.css" />
     <link rel="stylesheet" href="/site-menu.css" />
-    <link rel="icon" href="/logos/kraken-small.svg" />
+    <link rel="icon" href="/logos/kraken-roundel.svg" />
   </head>
   <body class="docs-page">
     <header data-site-menu>
       <nav class="site-nav" aria-label="Main">
-        <a class="lock" href="/"
-          ><img src="/logos/kraken-small.svg" alt="" width="35" /><span class="wordmark">SiteKraken</span></a
+        <a class="lock" href="/" aria-label="SiteKraken home"
+          ><img class="brand-roundel" src="/logos/kraken-roundel.svg" alt="" width="35" height="35" /></a
         >
         <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav>
           <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
@@ -25,13 +25,8 @@
           </svg>
           <span class="theme-label">Switch to dark mode</span>
         </button>
-        <a class="site-docs-link" href="/docs/" aria-current="page" data-mobile-nav>
-          Docs
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h15m-6-6 6 6-6 6" />
-          </svg>
-        </a
-        ><a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
+        <a href="/docs/" aria-current="page" data-mobile-nav>Docs</a>
+        <a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
         <button
           type="button"
           class="mobile-nav-toggle"
@@ -46,14 +41,6 @@
             <path class="menu-line-bottom" d="M4 18h16" />
           </svg>
         </button>
-        <a
-          class="nav-repo"
-          href="https://github.com/sitekraken/sitekraken"
-          aria-label="View SiteKraken on GitHub"
-          title="View repository on GitHub"
-        >
-          <img src="/logos/github.svg" alt="" width="20" height="20" />
-        </a>
       </nav>
     </header>
     <main class="guide">
@@ -202,9 +189,13 @@ docker compose ps</pre>
         <p>
           Enable Accessibility or Feedback in Settings. Choose a side, button
           color and icon. Add an optional brand URL to link the name in the
-          widget footer. Leave the brand name empty to hide it. Feedback defaults to
-          five points. Pick a maximum from 2 to 10 and label both ends of the
-          scale. Turn off <b>Show numeric rating</b> for text-only feedback.
+          widget footer. The default SiteKraken footer shows the Browser Kraken
+          icon and links to <a href="https://sitekraken.com">SiteKraken</a>.
+          Leave the brand name empty to hide it or clear the URL to remove the
+          link. Feedback ratings default to 1–5. Choose numbers or stars and
+          set the minimum and maximum between 1 and 10, with at least three
+          choices. You can label both ends of the scale. Turn off <b>Show rating</b>
+          for text-only feedback.
           Submissions include the message, page path, and any selected rating.
           Feedback submission works regardless of analytics consent. Widget
           interaction counts still follow the site's consent settings. Reload
@@ -257,10 +248,11 @@ docker compose ps</pre>
         <h3 id="audit-log">Audit log</h3>
         <p>
           Open <b>Admin → Audit log</b> to see website settings edits, team
-          changes, and MCP approvals and revocations. Website admins can see
-          their own site's log. The server owner can also view account
-          activity, including successful sign-ins and failed attempts for
-          existing accounts. Events are recorded after the upgrade.
+          changes, and MCP approvals and revocations. Website admins see
+          activity across the sites they administer. The server owner sees
+          all website events and account activity in the same table, including
+          successful sign-ins and failed attempts for existing accounts.
+          Events are recorded after the upgrade.
         </p>
         <h2 id="ai-setup">Connect an AI assistant</h2>
         <p>
@@ -320,8 +312,8 @@ codex mcp login sitekraken</pre>
         <h3>Ask a question</h3>
         <p>
           Start with “List the sites available through SiteKraken.” Then try
-          “For Acme Corp, compare the last two complete weeks of page views.
-          Include totals and flag gaps.” Replace Acme Corp with your site name.
+          “For SiteKraken, compare the last two complete weeks of page views.
+          Include totals and flag gaps.” Use the name of the site you want to query.
         </p>
         <p>
           <code>websites</code> lists the sites available to the connection. The
@@ -544,6 +536,7 @@ docker compose up -d --build</pre>
 /alert-warning.svg
 /cookie-icon.svg
 /toolbox.svg
+/logos/browser-kraken.svg
 /icons/*</pre>
         <h2 id="help">Troubleshooting</h2>
         <p>

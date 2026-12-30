@@ -123,7 +123,9 @@ class ServiceTests(unittest.TestCase):
         self.http.put(team + "/" + str(member_id), headers=self.admin, json={"role": "admin"}).raise_for_status()
         self.assertEqual(self.http.get(route, params=query, headers=viewer).status_code, 200)
         self.assertEqual(self.http.get(route, params={"site": self.key}, headers=viewer).status_code, 403)
-        self.assertEqual(self.http.get(route, headers=viewer).status_code, 403)
+        scoped = self.http.get(route, headers=viewer).raise_for_status().json()["events"]
+        self.assertEqual({event["site"] for event in scoped}, {site})
+        self.assertTrue(all(event["site_name"] == configuration["name"] for event in scoped))
 
         name = "Updated audit fixture"
         update = {**configuration, "name": name}
@@ -136,7 +138,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(entries[0]["details"], {"fields": ["name"]})
         self.assertEqual(entries[1]["details"], {"previous_role": "viewer", "role": "admin"})
         self.assertEqual(entries[1]["target"], email)
-        self.assertNotIn(name, str(entries))
+        self.assertNotIn(name, str(entries[0]["details"]))
         self.assertNotIn(code, str(entries))
         older = self.http.get(route, params={**query, "before": entries[0]["id"]}, headers=self.admin).json()
         self.assertEqual(older["events"], entries[1:])
@@ -148,18 +150,40 @@ class ServiceTests(unittest.TestCase):
             "email": email, "password": password,
         }).raise_for_status().json()["token"]
         self.http.delete("/api/session", headers={"Authorization": "Bearer " + signed_in}).raise_for_status()
-        account = self.http.get(route, headers=self.admin).raise_for_status().json()["events"]
-        self.assertEqual([event["action"] for event in account[:3]], [
+        timeline = self.http.get(route, headers=self.admin).raise_for_status().json()["events"]
+        self.assertEqual([event["action"] for event in timeline[:4]], [
             "account.signed_out", "account.signed_in", "account.sign_in_failed",
+            "site.updated",
         ])
-        self.assertEqual(account[1]["actor"], email)
-        self.assertIsNone(account[2]["actor"])
-        self.assertEqual(account[2]["target"], email)
-        self.assertNotIn(password, str(account))
-        self.assertNotIn(signed_in, str(account))
+        self.assertEqual(timeline[1]["actor"], email)
+        self.assertIsNone(timeline[2]["actor"])
+        self.assertEqual(timeline[2]["target"], email)
+        self.assertEqual(timeline[3]["site_name"], name)
+        self.assertIn(self.key, {event["site"] for event in timeline})
+        self.assertNotIn(password, str(timeline))
+        self.assertNotIn(signed_in, str(timeline))
+
+        another = self.http.post("/api/team/" + self.key, headers=self.admin, json={
+            "email": email, "role": "admin",
+        }).raise_for_status().json()["code"]
+        self.http.post("/api/join", headers=viewer, json={"code": another}).raise_for_status()
+        combined = self.http.get(route, headers=viewer).raise_for_status().json()["events"]
+        self.assertEqual({event["site"] for event in combined}, {site, self.key})
 
     def test_widget_brand_links_and_alert_defaults(self):
         path = "/api/sites/new"
+        defaults = self.http.put(path, headers=self.admin, json=self.config).raise_for_status().json()
+        collect = "/collect/" + defaults["id"]
+        initial = self.http.get(collect, headers=self.origin).raise_for_status().json()
+        self.assertEqual(initial["brand_url"], "https://sitekraken.com")
+        self.assertEqual(initial["accessibility_brand_url"], "https://sitekraken.com")
+        self.http.put("/api/sites/" + defaults["id"], headers=self.admin, json={
+            **self.config, "brand_url": "", "accessibility_brand": "Example",
+        }).raise_for_status()
+        customized = self.http.get(collect, headers=self.origin).raise_for_status().json()
+        self.assertEqual(customized["brand_url"], "")
+        self.assertEqual(customized["accessibility_brand_url"], "")
+
         for field in ("brand_url", "accessibility_brand_url"):
             response = self.http.put(
                 path,
@@ -362,6 +386,40 @@ class ServiceTests(unittest.TestCase):
                 self.path, headers=self.origin, json={"kind": "view", "path": "/"}
             ).status_code,
             202,
+        )
+
+    def test_feedback_rating_range(self):
+        route = "/api/sites/new"
+        for minimum, maximum in ((4, 5), (0, 5), (1, 11)):
+            config = {**self.config, "rating_min": minimum, "rating_scale": maximum}
+            self.assertEqual(
+                self.http.put(route, headers=self.admin, json=config).status_code, 422
+            )
+        config = {**self.config, "rating_min": 3, "rating_scale": 10, "rating_style": "stars"}
+        site = self.http.put(route, headers=self.admin, json=config).raise_for_status().json()["id"]
+        collect = "/collect/" + site
+        settings = self.http.get(collect, headers=self.origin).raise_for_status().json()
+        self.assertEqual((settings["rating_min"], settings["rating_scale"], settings["rating_style"]), (3, 10, "stars"))
+        feedback = {"kind": "feedback", "path": "/", "message": "Rated", "rating_min": 3, "rating_scale": 10}
+        for changes, status in (({"rating": 2}, 400), ({"rating": 5, "rating_min": 1}, 409), ({"rating": 7}, 202)):
+            self.assertEqual(
+                self.http.post(collect, headers=self.origin, json={**feedback, **changes}).status_code,
+                status,
+            )
+        self.http.put("/api/sites/" + site, headers=self.admin, json=self.config).raise_for_status()
+        self.http.post(
+            collect, headers=self.origin, json={**feedback, "message": "Unrated"}
+        ).raise_for_status()
+        for days in range(1, 21):
+            report = self.http.get(
+                "/api/report/" + site, headers=self.admin, params={"days": days}
+            ).raise_for_status().json()
+            if len(report["feedback"]) == 2:
+                break
+            time.sleep(0.5)
+        self.assertEqual(
+            {row["message"]: (row["rating"], row["rating_min"], row["rating_scale"]) for row in report["feedback"]},
+            {"Rated": (7, 3, 10), "Unrated": (0, 1, 5)},
         )
 
     def test_team(self):
@@ -799,7 +857,7 @@ class ServiceTests(unittest.TestCase):
         a11y = call("accessibility_stats", days=1)
         self.assertIn({"kind": "enabled", "label": "Larger text", "n": 1}, a11y["interactions"])
         self.assertEqual(feedback["submissions"], 1)
-        self.assertEqual(feedback["ratings"], [{"rating": 4, "rating_scale": 5, "n": 1}])
+        self.assertEqual(feedback["ratings"], [{"rating": 4, "rating_min": 1, "rating_scale": 5, "n": 1}])
         self.assertNotIn("A private feedback message", str(feedback))
         journeys = call("journey_stats", days=1)
         self.assertEqual(journeys["sampled_page_steps"], 2)

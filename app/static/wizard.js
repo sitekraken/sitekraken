@@ -95,7 +95,7 @@ export function websiteWizard(form) {
         control.checked
           ? key === "feedback"
             ? fields.rating_enabled.checked
-              ? "On · 1 to " + fields.rating_scale.value
+              ? `On · ${fields.rating_min.value} to ${fields.rating_scale.value} · ${fields.rating_style.value}`
               : "On · Text only"
             : "On"
           : "Off",

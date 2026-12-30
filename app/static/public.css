@@ -2,7 +2,7 @@
 
 :root[data-theme="dark"]:has(.docs-page) {
   color-scheme: dark;
-  --page: #111316;
+  --page: #000;
   --surface: #1c2026;
   --ink: #f0f2f5;
   --muted: #bdc4cf;
@@ -11,21 +11,30 @@
   --views: #86acff;
   --link: #a4c2ff;
   --hover: #303641;
+  --sidebar-link: var(--muted);
 }
 :root[data-theme="dark"] .docs-page {
   background: var(--page);
   color: var(--ink);
 }
-:root[data-theme="dark"] .docs-page :is(header, aside) {
-  background: var(--surface);
+:root[data-theme="dark"] :is(.tour, .docs-page) header[data-site-menu] {
+  background: var(--page);
 }
-:root[data-theme="dark"] .docs-page :is(.site-nav, .lock) {
+:root[data-theme="dark"] :is(.tour, .docs-page) .site-nav {
   color: var(--ink);
+}
+:root[data-theme="dark"] :is(.tour, .docs-page) .primary {
+  background: #e3eafa;
+  border-color: #e3eafa;
+  color: #142034;
+}
+:root[data-theme="dark"] :is(.tour, .docs-page) .primary:hover {
+  background: white;
 }
 :root[data-theme="dark"] .docs-page :is(p, li) {
   color: var(--muted);
 }
-:root[data-theme="dark"] .docs-page a:not(.lock, .primary) {
+:root[data-theme="dark"] .docs-page a:not(.lock, .primary, aside a) {
   color: var(--link);
 }
 :root[data-theme="dark"] .docs-page :is(aside a[aria-current], code) {
@@ -285,7 +294,7 @@ aside {
 aside a {
   padding: 6px 10px;
   border-radius: 7px;
-  color: #555;
+  color: var(--sidebar-link, #555);
   text-decoration: none;
 }
 aside a[aria-current="location"] {
@@ -293,8 +302,9 @@ aside a[aria-current="location"] {
   color: #164fc9;
   font-weight: 600;
 }
-aside a:hover {
-  color: var(--views);
+aside a:not([aria-current="location"]):is(:hover, :focus-visible) {
+  background: var(--hover, #edf0f4);
+  color: var(--ink, #16181c);
 }
 .guide h2 {
   margin-top: 46px;
@@ -355,6 +365,9 @@ li {
     white-space: nowrap;
     scrollbar-width: none;
   }
+  :root[data-theme="dark"] .docs-page aside {
+    background: var(--surface);
+  }
   .guide [id] {
     scroll-margin-top: 76px;
   }
@@ -399,68 +412,10 @@ li {
   }
 }
 
-header:has(.nav-repo) {
-  --repo-corner-size: 72px;
-  position: relative;
-}
-header nav:has(.nav-repo) {
-  padding-inline-end: calc(var(--repo-corner-size) - 8px);
-}
-.nav-repo {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: grid;
-  justify-items: end;
-  align-items: start;
-  width: var(--repo-corner-size);
-  height: var(--repo-corner-size);
-  padding: 10px;
-}
-.nav-repo::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #000;
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
-}
-.nav-repo img {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  filter: invert(1);
-}
-.nav-repo:hover::before {
-  background: #262626;
-}
-.nav-repo:focus-visible {
-  outline: 2px solid #245fe3;
-  outline-offset: -2px;
-}
-@media (max-width: 540px) {
-  header:has(.nav-repo) {
-    --repo-corner-size: 56px;
-  }
-  header nav:has(.nav-repo),
-  .tour header nav:has(.nav-repo) {
-    gap: 7px;
-  }
-  header nav:has(.nav-repo) .lock {
-    font-size: clamp(16px, 4.5vw, 18px);
-  }
-  .nav-repo {
-    padding: 8px;
-  }
-  .nav-repo img {
-    width: 19px;
-    height: 19px;
-  }
-}
-
 header .site-nav {
   width: min(1440px, 94%);
   height: 76px;
-  gap: 12px;
+  gap: 24px;
   color: #16171a;
 }
 .site-nav .lock {
@@ -470,7 +425,11 @@ header .site-nav .primary {
   padding: 10px 19px;
   border-radius: 40px;
 }
-.site-nav a:not(.primary, .lock, .nav-repo):hover {
+.mobile-nav-links a.primary {
+  padding: 12px 16px;
+  border-radius: 40px;
+}
+.site-nav a:not(.primary, .lock):hover {
   text-decoration: underline;
 }
 @media (max-width: 840px) {
@@ -485,5 +444,13 @@ header .site-nav .primary {
   }
   header .site-nav .primary {
     padding: 9px 12px;
+  }
+}
+@media (max-width: 360px) {
+  .site-nav .lock img {
+    width: 26px;
+  }
+  header .site-nav .primary {
+    padding-inline: 7px;
   }
 }

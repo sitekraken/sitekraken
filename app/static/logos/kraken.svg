@@ -5,9 +5,6 @@
 <stop stop-color="#11b9f9"/><stop offset=".48" stop-color="#3166ff"/><stop offset="1" stop-color="#7342ed"/>
 </linearGradient>
 </defs>
-<g fill="none" stroke="#5031ce" stroke-width="13" stroke-linecap="round">
-<path d="M39 68Q24 90 12 82M89 68Q104 90 116 82"/>
-</g>
 <path fill="url(#sea)" d="M24 54C24 27 40 9 64 9S104 27 104 54C104 67 113 69 118 58C121 51 128 56 126 65C124 79 111 86 98 79C95 88 102 94 111 92C122 89 121 101 111 105C98 110 83 102 80 88C74 100 81 108 89 111C99 115 91 124 80 120Q67 116 64 101Q61 116 48 120C37 124 29 115 39 111C47 108 54 100 48 88C45 102 30 110 17 105C7 101 6 89 17 92C26 94 33 88 30 79C17 86 4 79 2 65C0 56 7 51 10 58C15 69 24 67 24 54Z"/>
 <path d="M37 36Q42 24 55 21" fill="none" stroke="#8beaff" stroke-width="6" stroke-linecap="round"/>
 <g fill="white"><ellipse cx="46" cy="54" rx="11" ry="13"/><ellipse cx="82" cy="54" rx="11" ry="13"/></g>

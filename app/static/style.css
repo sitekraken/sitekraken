@@ -7,7 +7,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #111316;
+  --page: #000;
   --surface: #1b1e23;
   --subtle: #24282e;
   --hover: #2b3038;
@@ -27,6 +27,9 @@
   --visitors: #ffac72;
   --countries: #56cdb3;
 }
+:root[data-theme="dark"] :is(.admin-header, .admin-actions) {
+  background: var(--page);
+}
 :root[data-theme="dark"] :is(dialog, input, textarea) {
   background: var(--surface);
   color: var(--ink);
@@ -39,7 +42,7 @@
 :root[data-theme="dark"] .black:hover {
   background: white;
 }
-:root[data-theme="dark"] :is(.admin-actions :is(a, button), #close, #reload, .range, .account-trigger, .account-options button) > img {
+:root[data-theme="dark"] :is(.admin-actions :is(a, button), #close, #reload, .range, .account-options button) > img {
   filter: invert(1);
 }
 ::placeholder {
@@ -688,16 +691,12 @@ dialog .picker {
 }
 .auth-brand {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 9px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
   margin-bottom: 30px;
 }
 .auth-brand img {
   width: 40px;
+  height: 40px;
 }
 .auth-card h1 {
   font-size: 25px;
@@ -1187,9 +1186,6 @@ header a {
     display: none;
   }
 }
-#feedback:has([name="rating_enabled"]:not(:checked)) .rating-options {
-  display: none;
-}
 #siteForm article > label.toggle,
 #siteForm .module-fields > label.toggle {
   display: flex;
@@ -1410,6 +1406,7 @@ body:has(.savebar:not([hidden])) > .toast {
   }
 }
 .brand-mark {
+  display: block;
   width: 35px;
 }
 .welcome {
@@ -1536,6 +1533,10 @@ summary .month-row {
 .admin-site {
   display: contents;
 }
+:root[data-theme="dark"] .admin-site #sites + .picker:not(:hover),
+:root[data-theme="dark"] .admin-site #badge {
+  background: transparent;
+}
 .admin-header .admin-menu-toggle {
   display: none;
 }
@@ -1567,13 +1568,16 @@ summary .month-row {
   flex: none;
 }
 .admin-header .account-trigger {
+  width: 44px;
   min-height: 44px;
-  gap: 4px;
-  padding: 3px 5px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
   border-radius: 10px;
+  background: transparent;
 }
-.account-trigger > img {
-  width: 13px;
+.account-trigger .account-avatar {
+  background: transparent;
 }
 .account-avatar {
   position: relative;
@@ -1849,9 +1853,6 @@ summary .month-row {
   flex-wrap: wrap;
   gap: 8px;
   margin-block: 12px;
-}
-.audit-controls [aria-pressed="true"] {
-  background: var(--hover, #eee);
 }
 .audit-table {
   max-height: 26rem;

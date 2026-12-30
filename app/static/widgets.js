@@ -78,11 +78,17 @@ main{padding:18px 20px}
 .tile[aria-pressed=true],.rating[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:transparent}
 .tile[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:7px}
 small{font-size:12px;color:#586174;margin-left:auto;overflow-wrap:anywhere}
+.widget-brand,.widget-brand a{display:inline-flex;align-items:center;gap:5px}
 .widget-brand a{color:inherit;text-underline-offset:3px}
+.widget-brand img{width:16px;height:16px}
 textarea{width:100%;height:125px;resize:vertical;cursor:text;margin:8px 0;font-size:16px}
 .rating-range{display:grid;grid-template-columns:1fr 1fr;gap:12px;color:#515a6a;font-size:13px;margin:-4px 0 18px;overflow-wrap:anywhere}
 .rating-range span:last-child{text-align:right}
-.ratings{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr))}.rating{padding:10px 2px;min-width:0;min-height:44px}
+.row.ratings{display:grid;grid-template-columns:repeat(var(--columns),minmax(24px,1fr));gap:3px;overflow-x:auto}
+.rating{padding:10px 2px;min-width:0;min-height:44px}
+.rating:focus-visible{outline-offset:-3px}
+.rating svg{width:16px;height:16px}
+.rating[data-filled=true] svg{fill:currentColor}
 form .row,section .row{margin:12px 0}
 dialog .feedback-form{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .feedback-form footer{flex-direction:column;align-items:stretch}
@@ -109,27 +115,35 @@ function button(parent, label, click, cls) {
 function icon(el, name) {
   el.insertAdjacentHTML("afterbegin", icons[name]);
 }
-function addBrand(footer, name, href) {
+function addBrand(footer, name = "SiteKraken", href) {
   const brand = name?.trim();
   if (!brand) return;
-  const text = add(footer, "small", "", "widget-brand");
-  if (href) {
+  const builtIn = brand === "SiteKraken";
+  const container = add(footer, "small", "", "widget-brand");
+  const url = href ?? (builtIn ? "https://sitekraken.com" : "");
+  let content = container;
+  if (url) {
     try {
-      const destination = new URL(href);
+      const destination = new URL(url);
       if (
         ["http:", "https:"].includes(destination.protocol) &&
         !destination.username &&
         !destination.password
       ) {
-        const link = add(text, "a", brand);
-        link.href = destination.href;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        return;
+        content = add(container, "a");
+        content.href = destination.href;
+        content.target = "_blank";
+        content.rel = "noopener noreferrer";
       }
     } catch {}
   }
-  text.textContent = brand;
+  if (builtIn) {
+    const image = add(content, "img");
+    image.src = new URL("./logos/browser-kraken.svg", import.meta.url).href;
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+  }
+  content.append(document.createTextNode(brand));
 }
 function theme(el, color) {
   const light = color
@@ -437,43 +451,56 @@ export function mount({
   syncLauncher();
 }
 function feedback(dialog, config, post, track) {
-  const { brand, brand_url: brandUrl, rating_scale: scale = 5 } = config;
+  const {
+    brand,
+    brand_url: brandUrl,
+    rating_min: minimum = 1,
+    rating_scale: scale = 5,
+    rating_style: style = "numbers",
+  } = config;
+  const stars = style === "stars";
   const enabled = config.rating_enabled !== false;
   const form = add(dialog, "form", "", "feedback-form");
   const main = add(form, "main");
   const fields = add(main, "div");
-  let rating = 0,
-    row;
+  let rating = 0;
+  const choices = [];
+  function selectRating(value) {
+    rating = value;
+    choices.forEach((choice, index) => {
+      const score = minimum + index;
+      choice.setAttribute("aria-pressed", value === score);
+      if (stars) choice.dataset.filled = value >= score;
+    });
+  }
   if (enabled) {
     const low = config.rating_low?.trim() || "Very poor";
     const high = config.rating_high?.trim() || "Excellent";
     add(fields, "p", "Rate your experience (optional)");
-    row = add(fields, "div", "", "row");
-    row.classList.add("ratings");
-    row.style.setProperty(
-      "--columns",
-      scale > 5 ? Math.ceil(scale / 2) : scale,
-    );
+    const row = add(fields, "div", "", "row ratings");
+    row.style.setProperty("--columns", scale - minimum + 1);
     row.setAttribute("role", "group");
-    row.setAttribute("aria-label", `Rate from 1, ${low}, to ${scale}, ${high}`);
-    for (let n = 1; n <= scale; n++) {
+    row.setAttribute("aria-label", `Rate from ${minimum}, ${low}, to ${scale}, ${high}`);
+    for (let n = minimum; n <= scale; n++) {
       const b = button(
         row,
-        String(n),
+        stars ? "" : String(n),
         () => {
           track("Rating clicked");
-          rating = rating === n ? 0 : n;
-          Array.from(row.children).forEach((el, i) =>
-            el.setAttribute("aria-pressed", rating === i + 1),
-          );
+          selectRating(rating === n ? 0 : n);
         },
         "rating",
       );
       b.setAttribute("aria-label", n + " out of " + scale);
       b.setAttribute("aria-pressed", "false");
+      if (stars) {
+        icon(b, "star");
+        b.title = b.getAttribute("aria-label");
+      }
+      choices.push(b);
     }
     const range = add(fields, "div", "", "rating-range");
-    add(range, "span", `1 · ${low}`);
+    add(range, "span", `${minimum} · ${low}`);
     add(range, "span", `${scale} · ${high}`);
   }
   const label = add(fields, "label", "Your feedback");
@@ -534,7 +561,7 @@ function feedback(dialog, config, post, track) {
       const res = await post({
         kind: "feedback",
         message: input.value.trim(),
-        ...(enabled ? { rating, rating_scale: scale } : {}),
+        ...(enabled ? { rating, rating_min: minimum, rating_scale: scale } : {}),
       });
       if (res.status === 409) {
         showNotice(
@@ -553,9 +580,7 @@ function feedback(dialog, config, post, track) {
       if (!res.ok) throw Error();
       form.reset();
       track("Submitted");
-      if (rating)
-        row.children[rating - 1].setAttribute("aria-pressed", "false");
-      rating = 0;
+      selectRating(0);
       if (dialog.open) showDone(true);
     } catch {
       showNotice("Could not send feedback. Please try again.");
@@ -710,6 +735,7 @@ function accessibility(root, dialog, config, usage) {
 }
 // Lucide icons, see lucide-license.txt
 const icons = {
+  star: '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>',
   baseline:
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16" /> <path d="m6 16 6-12 6 12" /> <path d="M8 12h8" /> </svg>',
   "book-open":

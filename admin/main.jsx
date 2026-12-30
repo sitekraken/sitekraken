@@ -228,14 +228,13 @@ function App() {
       >
         <div className="wrap row">
           <a href={dashboardHref} onClick={followNav} aria-label="SiteKraken dashboard">
-            <strong>
-              <img
-                className="brand-mark"
-                src="/logos/kraken-small.svg"
-                alt=""
-              />
-              <span className="wordmark">SiteKraken</span>
-            </strong>
+            <img
+              className="brand-mark brand-roundel"
+              src="/logos/kraken-roundel.svg"
+              width="35"
+              height="35"
+              alt=""
+            />
           </a>
           <button
             type="button"
@@ -338,7 +337,6 @@ function App() {
           key={creating ? "new" : site}
           id={creating ? "new" : site}
           config={creating ? undefined : config}
-          owner={account.owner}
           overviewHref={dashboardHref}
           onCreate={siteCreated}
           onSave={(value) => setSites((current) => current && { ...current, [site]: value })}

@@ -5,6 +5,10 @@ export const esc = (s) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 const fmt = (n) => n.toLocaleString("en-US");
+export function feedbackRating({ rating, rating_min: min = 1, rating_scale: max = 5 }) {
+  if (!rating) return "Unrated";
+  return min === 1 ? rating + "/" + max : `${rating} on a ${min}–${max} scale`;
+}
 const names = new Intl.DisplayNames("en", { type: "region" });
 export const world = await fetch(new URL("./world.json", import.meta.url)).then(
   (r) => r.json(),
@@ -19,131 +23,115 @@ const date = (s) =>
     day: "numeric",
     timeZone: "UTC",
   });
-export function sample(n) {
-  const series = dates(n).map((day, i) => {
-    const views = [
-      940, 1220, 1160, 1590, 1380, 970, 830, 1180, 1460, 1320, 1750, 1610, 1170,
-      1050, 1450, 1790, 1620, 2050, 1880, 1260, 1190, 1540, 1980, 1740, 2190,
-      2390, 1610, 1460, 1940, 2280,
-    ][i % 30];
-    return {
-      day,
-      views,
-      visitors: Math.round(views * (0.58 + 0.07 * Math.cos(i))),
-    };
+export function demoHistory() {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const first = new Date(today);
+  first.setUTCFullYear(first.getUTCFullYear() - 2);
+  first.setUTCDate(first.getUTCDate() + 1);
+  const history = [];
+  for (const day = first; day <= today; day.setUTCDate(day.getUTCDate() + 1)) {
+    const i = history.length;
+    const weekday = [0.57, 1.08, 1.15, 1.12, 1.05, 0.92, 0.64][day.getUTCDay()];
+    const launch = 1 + 0.48 * Math.exp(-(((i % 109 - 66) / 3) ** 2));
+    const baseline = 13800 + 24 * i + 1500 * Math.sin(i / 28) + 680 * Math.cos(i / 5);
+    const views = Math.round(baseline * weekday * launch * (day < today ? 1 : 0.72));
+    history.push({ day: day.toISOString().slice(0, 10), views });
+  }
+  for (const days of [1, 7, 30, 90]) {
+    const window = history.slice(-days);
+    const total = window.reduce((sum, day) => sum + day.views, 0);
+    if (total % 2 === 0) window[0].views += 1;
+  }
+  return history;
+}
+
+const pages = [
+  "/", "/pricing", "/docs", "/features", "/blog", "/trial", "/integrations",
+  "/contact", "/docs/setup", "/customers", "/support", "/security",
+];
+
+function weightedCounts(total, weights) {
+  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+  let cumulative = 0;
+  let previous = 0;
+  return weights.map((weight) => {
+    cumulative += weight;
+    const next = Math.round(total * cumulative / weightTotal);
+    const count = next - previous;
+    previous = next;
+    return count;
   });
-  const views = series.reduce((a, b) => a + b.views, 0);
-  const rows = (labels, weights) =>
-    labels.map((label, i) => ({
-      label,
-      n: Math.round((views * weights[i]) / 100),
-    }));
+}
+
+export function sample(n, history = demoHistory()) {
+  const series = history.slice(-n).map(({ day, views }, i) => ({
+    day,
+    views,
+    visitors: Math.round(views * (0.61 + 0.04 * Math.cos(i))),
+  }));
+  const views = series.reduce((sum, row) => sum + row.views, 0);
+  const rows = (labels, weights, total = views) => weightedCounts(total, weights)
+    .map((count, i) => ({ label: labels[i], n: count }))
+    .sort((a, b) => b.n - a.n);
+  const heat = Array(168).fill(0);
+  const hourWeights = Array.from({ length: 24 }, (_, hour) =>
+    0.25 + Math.exp(-(((hour - 15) / 6) ** 2)),
+  );
+  for (const { day, views } of series) {
+    const weekday = (new Date(day).getUTCDay() + 6) % 7;
+    for (const [hour, count] of weightedCounts(views, hourWeights).entries())
+      heat[weekday * 24 + hour] += count;
+  }
+  const bounceDays = series.map(({ day, views }, i) => {
+    const visits = Math.round(views * (0.52 + 0.035 * Math.cos(i / 2)));
+    return { label: day, visits, bounces: Math.round(visits * (0.34 + 0.045 * Math.sin(i / 3))) };
+  });
+  const visits = bounceDays.reduce((sum, row) => sum + row.visits, 0);
+  const bounces = bounceDays.reduce((sum, row) => sum + row.bounces, 0);
+  const landingVisits = weightedCounts(visits, [30, 17, 16, 11, 8, 5, 5, 4, 4]);
+  const landingBounces = weightedCounts(bounces, landingVisits.map(
+    (count, i) => count * [0.31, 0.30, 0.37, 0.43, 0.51, 0.21, 0.41, 0.45, 0.36][i],
+  ));
   return {
     series,
-    bounce_days: series.map(({ day, views }, i) => ({
-      label: day,
-      visits: Math.round(views * 0.6),
-      bounces: Math.round(views * (0.22 + 0.045 * Math.sin(i))),
+    bounce_days: bounceDays,
+    landings: [...pages.slice(0, 8), "/docs/setup"].map((label, i) => ({
+      label, visits: landingVisits[i], bounces: landingBounces[i],
     })),
-    landings: ["/", "/pricing", "/docs", "/blog"].map((label, i) => ({
-      label,
-      visits: n * [280, 185, 138, 85][i],
-      bounces: n * [103, 61, 44, 39][i],
-    })),
-    total: [
-      { views, visitors: Math.round(views * 0.44), pages: 126, countries: 12 },
-    ],
-    path: rows(
-      ["/", "/pricing", "/docs", "/blog", "/features", "/contact"],
-      [38, 24, 14, 11, 8, 5],
-    ),
+    total: [{
+      views,
+      visitors: Math.round(views * (0.59 - 0.17 * (1 - Math.exp(-(n - 1) / 23)))),
+      pages: Math.round(420 + 540 * (1 - Math.exp(-(n - 1) / 24))),
+      countries: Math.round(52 + 62 * (1 - Math.exp(-(n - 1) / 34))),
+    }],
+    path: rows(pages, [32, 16, 17, 8, 6, 4, 4, 2, 4, 2, 3, 2], Math.round(views * 0.9)),
     ref: rows(
-      ["Direct", "google.com", "github.com", "reddit.com", "linkedin.com"],
-      [43, 32, 12, 8, 5],
+      ["Direct", "google.com", "github.com", "linkedin.com", "reddit.com",
+        "news.ycombinator.com", "bing.com", "youtube.com"],
+      [33, 29, 14, 7, 7, 5, 3, 2],
     ),
     country: rows(
       ["US", "GB", "DE", "CA", "IN", "AU", "FR", "BR", "ES", "NL", "JP", "ZA"],
-      [36, 14, 11, 9, 8, 6, 5, 4, 3, 2, 1, 1],
+      [26, 12, 10, 8, 9, 5, 5, 5, 5, 5, 5, 5],
+      Math.round(views * 0.86),
     ),
-    device: rows(["Desktop", "Mobile", "Tablet"], [61, 35, 4]),
-    heat: Array.from({ length: 168 }, (_, i) => ({
-      d: 1 + Math.floor(i / 24),
-      h: i % 24,
-      n: Math.round(n * (1 + Math.sin((i % 24) / 3 - 3)) * (i > 119 ? 1 : 3)),
-    })),
+    device: rows(["Desktop", "Mobile", "Tablet"], [62, 35, 3]),
+    heat: heat.map((count, i) => ({ d: 1 + Math.floor(i / 24), h: i % 24, n: count })),
     feedback: [],
   };
 }
+
 export function demoData(n, history) {
-  const data = sample(n);
-  const originalViews = data.total[0].views;
+  const data = sample(n, history);
   data.cookies = true;
-  if (history) {
-    data.series = history.slice(-n).map(({ day, views }, i) => ({
-      day,
-      views,
-      visitors: Math.round(views * (0.58 + 0.05 * Math.cos(i))),
-    }));
-    data.total[0].views = data.series.reduce((sum, d) => sum + d.views, 0);
-    data.total[0].visitors = Math.round(data.total[0].views * 0.44);
-    data.bounce_days = data.series.map(({ day, views }, i) => ({
-      label: day,
-      visits: Math.round(views * 0.61),
-      bounces: Math.round(views * (0.22 + 0.045 * Math.sin(i))),
-    }));
-  }
   const scale = data.total[0].views / 1500;
   const count = (k) => Math.round(k * scale);
-  const stamp = (i) =>
-    data.series.at(-1 - Math.floor(i / 2)).day +
-    " " +
-    (i % 2 ? "08:12" : "14:35");
-  const pages = [
-    "/",
-    "/pricing",
-    "/docs",
-    "/features",
-    "/blog",
-    "/trial",
-    "/integrations",
-    "/contact",
-    "/docs/setup",
-    "/customers",
-    "/support",
-    "/security",
-  ];
-  const breakdown = (labels, weights) =>
-    labels.map((label, i) => ({ label, n: count(weights[i] * 15) }));
-  data.path = breakdown(pages, [27, 18, 13, 10, 8, 6, 5, 4, 3, 2.5, 2, 1.5]);
-  data.ref = breakdown(
-    [
-      "Direct",
-      "google.com",
-      "github.com",
-      "linkedin.com",
-      "reddit.com",
-      "news.ycombinator.com",
-      "bing.com",
-      "youtube.com",
-    ],
-    [34, 29, 12, 8, 7, 5, 3, 2],
-  );
-  for (const key of ["device", "country"])
-    for (const row of data[key])
-      row.n = Math.round((row.n * data.total[0].views) / originalViews);
-  const entries = data.bounce_days.reduce((a, r) => a + r.visits, 0);
-  data.landings = pages.slice(0, 8).map((label, i) => {
-    const visits = Math.round(
-      entries * [0.31, 0.2, 0.15, 0.1, 0.08, 0.055, 0.04, 0.03][i],
-    );
-    return {
-      label,
-      visits,
-      bounces: Math.round(
-        visits * [0.33, 0.28, 0.38, 0.42, 0.59, 0.19, 0.36, 0.49][i],
-      ),
-    };
-  });
+  const stamp = (i) => {
+    const dayOffset = Math.min(data.series.length - 1, Math.floor(i / 4));
+    const time = ["17:34", "14:10", "11:42", "08:19"][i % 4];
+    return data.series.at(-1 - dayOffset).day + " " + time;
+  };
   const links = [
     ["/", "Compare plans", "/pricing", 53, "Plans", 68],
     ["/", "Explore features", "/features", 44, "Product tour", 43],
@@ -166,7 +154,7 @@ export function demoData(n, history) {
   data.clicks = links.map(([path, target, to, hits], i) => ({
     path,
     target,
-    destination: to ? "https://acme.example" + to : "",
+    destination: to ? "https://sitekraken.com" + to : "",
     hits: count(hits),
     kind: [2, 5, 9].includes(i) ? "button" : "link",
   }));
@@ -175,7 +163,6 @@ export function demoData(n, history) {
     data.widgets.push({ kind, label, n: count(k) });
   }
   widget("consent", "Allowed", 386);
-  widget("consent", "Declined", 142);
   widget("accessibility", "Opened", 32);
   widget("accessibility", "Closed", 29);
   widget("accessibility", "Reset all", 4);
@@ -194,12 +181,12 @@ export function demoData(n, history) {
     widget("retained", label, k * 0.67);
   }
   for (const [label, k] of [
-    ["Opened", 19],
-    ["Rating clicked", 14],
-    ["Closed", 11],
-    ["Send clicked", 9],
-    ["Submitted", 8],
-    ["Done clicked", 7],
+    ["Opened", 9],
+    ["Rating clicked", 6],
+    ["Closed", 8],
+    ["Send clicked", 2.7],
+    ["Submitted", 2.2],
+    ["Done clicked", 1.9],
   ])
     widget("feedback_widget", label, k);
   data.actions = data.clicks.flatMap(({ path, target, kind, hits }, i) => {
@@ -438,7 +425,7 @@ export function render(data, n, overviewOnly = false) {
 function extraReports(data) {
   return `${widgetReports(data.widgets)}
   ${journeys(data)}
-  <article class="wide"><h2>Latest feedback</h2>${data.feedback.map((f) => `<p>${esc(f.ts)} · ${esc(f.path)} · ${f.rating ? f.rating + "/" + (f.rating_scale ?? 5) : "Unrated"}<br>${esc(f.message)}</p>`).join("") || "<p>No feedback in this period.</p>"}</article>`;
+  <article class="wide"><h2>Latest feedback</h2>${data.feedback.map((f) => `<p>${esc(f.ts)} · ${esc(f.path)} · ${esc(feedbackRating(f))}<br>${esc(f.message)}</p>`).join("") || "<p>No feedback in this period.</p>"}</article>`;
 }
 export function journeys(data) {
   if (!data.journeys) return "";

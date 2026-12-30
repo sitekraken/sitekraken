@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>SiteKraken</title>
+  <circle cx="24" cy="24" r="21" fill="#12151b"/>
+  <g transform="translate(9.1 8.6) scale(.83)">
+    <path fill="#fcfcfd" d="M6 16C6-3 30-3 30 16Q31 20 34 16Q37 15 35 20Q33 24 28 23Q28 27 32 27Q35 30 30 31Q24 31 23 25Q21 29 25 32Q26 36 21 34Q18 32 18 29Q18 32 15 34Q10 36 11 32Q15 29 13 25Q12 31 6 31Q1 30 4 27Q8 27 8 23Q3 24 1 20Q-1 15 2 16Q5 20 6 16Z"/>
+    <g fill="#12151b">
+      <circle cx="13" cy="14.5" r="2.2"/>
+      <circle cx="23" cy="14.5" r="2.2"/>
+    </g>
+  </g>
+</svg>

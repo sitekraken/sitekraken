@@ -24,6 +24,8 @@ from .limits import source, throttle
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+default_brand_url = "https://sitekraken.com"
+
 
 class Site(BaseModel):
     name: str = Field(min_length=1, max_length=80)
@@ -59,23 +61,41 @@ class Site(BaseModel):
     alert_icon: str = Field(default="", max_length=65536)
     feedback: bool = False
     rating_enabled: bool = True
+    rating_style: Literal["numbers", "stars"] = "numbers"
     rating_low: str = Field(default="Very poor", max_length=40)
     rating_high: str = Field(default="Excellent", max_length=40)
-    rating_scale: int = Field(default=5, ge=2, le=10, strict=True)
+    rating_min: int = Field(default=1, ge=1, le=10, strict=True)
+    rating_scale: int = Field(default=5, ge=1, le=10, strict=True, validate_default=True)
     label: str = Field(default="Feedback", min_length=1, max_length=32)
     prompt: str = Field(
         default="How was your experience?", min_length=1, max_length=120
     )
     brand: str = Field(default="SiteKraken", max_length=50)
-    brand_url: str = Field(default="", max_length=2048)
+    brand_url: str = Field(
+        default_factory=lambda data: default_brand_url if data.get("brand") == "SiteKraken" else "",
+        max_length=2048,
+    )
     side: Literal["left", "right"] = "right"
     accessibility_side: Literal["left", "right"] = "left"
     accessibility_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
     feedback_color: str = Field(default="#182641", pattern=r"^#[0-9a-fA-F]{6}$")
     accessibility_brand: str = Field(default="SiteKraken", max_length=50)
-    accessibility_brand_url: str = Field(default="", max_length=2048)
+    accessibility_brand_url: str = Field(
+        default_factory=lambda data: default_brand_url if data.get("accessibility_brand") == "SiteKraken" else "",
+        max_length=2048,
+    )
     accessibility_icon: str = Field(default="", max_length=65536)
     feedback_icon: str = Field(default="", max_length=65536)
+
+    @field_validator("rating_scale")
+    @classmethod
+    def rating_range(cls, value: int, info: ValidationInfo):
+        minimum = info.data.get("rating_min", 1)
+        if value < minimum:
+            raise ValueError("The highest rating must be at least the lowest rating.")
+        if info.data.get("rating_enabled", True) and value - minimum < 2:
+            raise ValueError("Choose at least three rating values.")
+        return value
 
     @field_validator("name", "label", "prompt")
     @classmethod
@@ -330,18 +350,26 @@ async def audit_log(
     site: str | None = None,
     before: int | None = Query(None, ge=1, le=9223372036854775807),
 ):
-    if site is None:
-        await auth.require_owner(request)
-        scope = "e.site IS NULL AND $1::text IS NULL"
-    else:
+    uid = request.state.uid
+    if site is not None:
         await auth.access(request, site, admin=True)
-        scope = "e.site=$1"
+    elif not await store.pool.fetchval(
+        """SELECT owner=$1 OR EXISTS(SELECT 1 FROM members WHERE account=$1 AND role='admin')
+           FROM server_settings""",
+        uid,
+    ):
+        raise HTTPException(403, "You do not have access to the audit log.")
     rows = await store.pool.fetch(
-        f"""SELECT e.id, e.created, e.action, a.email AS actor, e.target, e.details
+        """SELECT e.id, e.created, e.action, a.email AS actor, e.target, e.details,
+                  e.site, s.config->>'name' AS site_name
             FROM audit_events e LEFT JOIN accounts a ON a.id=e.actor
-            WHERE {scope} AND ($2::bigint IS NULL OR e.id<$2)
+            LEFT JOIN sites s ON s.id=e.site CROSS JOIN server_settings settings
+            WHERE ($1::text IS NULL OR e.site=$1) AND ($2::bigint IS NULL OR e.id<$2)
+              AND (settings.owner=$3 OR e.site IN (
+                  SELECT site FROM members WHERE account=$3 AND role='admin'
+              ))
             ORDER BY e.id DESC LIMIT 51""",
-        site, before,
+        site, before, uid,
     )
     events = [{**row, "details": json.loads(row["details"])} for row in rows[:50]]
     return {"events": events, "next": events[-1]["id"] if len(rows) > 50 else None}
@@ -458,7 +486,8 @@ class Event(BaseModel):
     visitor: str = Field(default="", pattern=r"^([a-f0-9]{32})?$")
     message: str = Field(default="", max_length=1000)
     rating: int = Field(default=0, ge=0, le=10, strict=True)
-    rating_scale: int = Field(default=5, ge=2, le=10, strict=True)
+    rating_min: int = Field(default=1, ge=1, le=10, strict=True)
+    rating_scale: int = Field(default=5, ge=1, le=10, strict=True)
 
     @field_validator("target")
     @classmethod
@@ -522,13 +551,16 @@ async def collect(key: str, request: Request):
         if event.kind == "feedback":
             if not config["feedback"] or not event.message.strip():
                 raise HTTPException(400)
+            minimum = config.get("rating_min", 1)
+            maximum = config.get("rating_scale", 5)
             if not config.get("rating_enabled", True):
                 event.rating = 0
-                event.rating_scale = config.get("rating_scale", 5)
-            if event.rating_scale != config.get("rating_scale", 5):
-                raise HTTPException(409, "The rating scale changed. Reload the page.")
-            if event.rating > event.rating_scale:
-                raise HTTPException(400, "Rating is outside the selected scale.")
+            if event.rating:
+                if (event.rating_min, event.rating_scale) != (minimum, maximum):
+                    raise HTTPException(409, "The rating scale changed. Reload the page.")
+                if not minimum <= event.rating <= maximum:
+                    raise HTTPException(400, "Rating is outside the selected scale.")
+            event.rating_min, event.rating_scale = minimum, maximum
             limited = await throttle(
                 ("feedback", key, source(request)), 5
             ) or await throttle(("site-feedback", key), 60)
@@ -537,7 +569,7 @@ async def collect(key: str, request: Request):
             event.visitor, event.ref, event.country = "", "Direct", "Unknown"
             event.device = "Desktop"
         else:
-            event.message, event.rating, event.rating_scale = "", 0, 5
+            event.message, event.rating, event.rating_min, event.rating_scale = "", 0, 1, 5
         if event.kind in ("page", "section", "scroll"):
             if not config.get("journeys") or not event.journey or not event.seq:
                 raise HTTPException(403)

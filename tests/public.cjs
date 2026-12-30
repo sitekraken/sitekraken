@@ -83,14 +83,17 @@ const base = origin + prefix;
               getComputedStyle(el)
                 .fontFamily.split(",")[0]
                 .replaceAll('"', "") === family;
-            return (
-              loaded.length > 0 &&
-              usesFont(document.body) &&
-              usesFont(document.querySelector("header .wordmark"))
-            );
+            return loaded.length > 0 && usesFont(document.body);
           }),
           url + " typography",
         );
+        const logo = p.locator("header").getByRole("link", { name: "SiteKraken home" });
+        assert.match(await logo.locator("img").getAttribute("src"), /\/kraken-roundel\.svg$/);
+        assert.equal((await logo.innerText()).trim(), "");
+        if (url === "/") {
+          assert.equal(await p.locator(".hero img").count(), 1);
+          assert.match(await p.locator(".hero img").getAttribute("src"), /\/logos\/kraken\.svg$/);
+        }
         if (width === 390 && url !== "/") {
           const menu = p.getByRole("button", {
             name: "Open menu",
@@ -107,23 +110,26 @@ const base = origin + prefix;
           });
           await docsLink.waitFor();
           assert.ok(
-            await docsLink.evaluate((link) => {
-              const arrow = link.querySelector("svg").getBoundingClientRect();
-              const box = link.getBoundingClientRect();
-              return (
-                getComputedStyle(link).borderRightWidth === "1px" &&
-                box.right - arrow.right < 20
-              );
-            }),
+            await docsLink.evaluate((link) =>
+              !link.querySelector("svg") && getComputedStyle(link).borderRightWidth === "0px"
+            ),
           );
           await drawer
             .getByRole("link", {
               name: url === "/docs/" ? /Try demo/ : "About SiteKraken",
             })
             .waitFor();
-          await drawer
-            .getByRole("button", { name: "Switch to dark mode" })
-            .click();
+          const themeToggle = drawer.getByRole("button", { name: "Switch to dark mode" });
+          assert.ok(await themeToggle.evaluate((toggle) => {
+            const heading = toggle.closest(".mobile-nav-heading");
+            const close = heading?.querySelector(".mobile-nav-close");
+            if (!close) return false;
+            const left = toggle.getBoundingClientRect();
+            const right = close.getBoundingClientRect();
+            return left.right < right.left && Math.abs(left.top - right.top) < 1 &&
+              getComputedStyle(toggle.querySelector(".theme-label")).display === "none";
+          }));
+          await themeToggle.click();
           await p.waitForSelector('html[data-theme="dark"]');
           await drawer
             .getByRole("button", { name: "Switch to light mode" })

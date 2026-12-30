@@ -1,30 +1,3 @@
-.site-docs-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 1px solid var(--rule, #e1e4e9);
-  border-radius: 10px;
-  color: inherit;
-  font-weight: 550;
-  text-decoration: none;
-}
-header .site-nav .site-docs-link:hover,
-.mobile-nav-links .site-docs-link:hover {
-  background: var(--hover, #edf1f7);
-  text-decoration: none;
-}
-.site-docs-link svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-}
 button.site-theme-toggle {
   display: grid;
   place-items: center;
@@ -32,7 +5,7 @@ button.site-theme-toggle {
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--rule, #e1e4e9);
+  border: 0;
   border-radius: 30px;
   background: transparent;
   color: inherit;
@@ -131,19 +104,23 @@ html:has(.mobile-nav-drawer[open]) {
 .mobile-nav-heading {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--rule, #e1e4e9);
 }
+.mobile-nav-heading .site-theme-toggle {
+  width: 44px;
+  height: 44px;
+}
 .mobile-nav-links {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: 12px;
   padding: 16px 20px;
   overflow: auto;
 }
-.mobile-nav-links :is(a, button.site-theme-toggle) {
+.mobile-nav-links a {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -155,9 +132,6 @@ html:has(.mobile-nav-drawer[open]) {
   font-size: 15px;
   font-weight: 550;
   text-decoration: none;
-}
-.mobile-nav-links .theme-label {
-  display: inline;
 }
 .mobile-nav-links a:not(.primary, .demo-link) {
   color: inherit;

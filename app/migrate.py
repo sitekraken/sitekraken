@@ -94,6 +94,25 @@ async def migrate():
                 ALTER TABLE mcp_grants DROP COLUMN site;
                 INSERT INTO migrations VALUES('mcp-grant-sites-v1');
             """)
+        if not await db.fetchval("SELECT 1 FROM migrations WHERE id='widget-brand-links-v1'"):
+            for brand, link in (
+                ("brand", "brand_url"),
+                ("accessibility_brand", "accessibility_brand_url"),
+            ):
+                await db.execute(
+                    """UPDATE sites SET config=jsonb_set(config,ARRAY[$2::text],to_jsonb($3::text))
+                       WHERE btrim(coalesce(config->>$1::text,'SiteKraken'))='SiteKraken'
+                         AND coalesce(config->>$2::text,'')=''""",
+                    brand, link, "https://sitekraken.com",
+                )
+            await db.execute("INSERT INTO migrations VALUES('widget-brand-links-v1')")
+        if not await db.fetchval("SELECT 1 FROM migrations WHERE id='feedback-minimum-choices-v1'"):
+            await db.execute("""
+                UPDATE sites SET config=jsonb_set(config,'{rating_scale}','3')
+                WHERE config->>'rating_scale'='2'
+                  AND coalesce(config->>'rating_enabled','true')='true';
+                INSERT INTO migrations VALUES('feedback-minimum-choices-v1');
+            """)
         # Existing accounts predate server ownership. Never infer it from signup order.
         if email := os.getenv("OWNER_EMAIL", "").strip().lower():
             await db.execute(
@@ -125,6 +144,7 @@ async def migrate():
         )
         await sql("""ALTER TABLE events
           ADD COLUMN IF NOT EXISTS rating_scale UInt8 DEFAULT 5,
+          ADD COLUMN IF NOT EXISTS rating_min UInt8 DEFAULT 1,
           ADD COLUMN IF NOT EXISTS journey String,
           ADD COLUMN IF NOT EXISTS seq UInt32,
           ADD COLUMN IF NOT EXISTS target String,

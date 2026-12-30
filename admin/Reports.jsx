@@ -6,7 +6,7 @@ import { modal } from "./dialogs.js";
 import { addReportInfo } from "../app/static/help.js";
 import { reports, anchor } from "../app/static/reports.js";
 import { enhance } from "../app/static/select.js";
-import { render, chart, journeys } from "../app/static/charts.js";
+import { render, chart, journeys, feedbackRating } from "../app/static/charts.js";
 
 export function Picker({ id, label, value, onChange, children }) {
   const ref = useRef(null);
@@ -229,11 +229,7 @@ function Content({ view, data, days, config }) {
                 <small>
                   {item.ts} UTC · {item.path}
                 </small>
-                <b>
-                  {item.rating
-                    ? item.rating + "/" + (item.rating_scale ?? 5)
-                    : "Unrated"}
-                </b>
+                <b>{feedbackRating(item)}</b>
                 <p>{item.message}</p>
               </section>
             ))

@@ -191,7 +191,6 @@ export function AccountMenu({ account, update, signOut }) {
             <span dangerouslySetInnerHTML={{ __html: person }} />
           )}
         </span>
-        <img src="/chevron-down.svg" alt="" />
       </button>
       <div id="account-options" className="account-options" hidden={!open}>
         <div className="account-summary">

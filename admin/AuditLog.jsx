@@ -30,7 +30,7 @@ function details(event) {
   ].filter(Boolean).join(" · ");
 }
 
-function AuditEntries({ site }) {
+export function AuditLog() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [cursors, setCursors] = useState([]);
@@ -39,30 +39,29 @@ function AuditEntries({ site }) {
 
   useEffect(() => {
     let active = true;
-    const params = new URLSearchParams();
-    if (site) params.set("site", site);
-    if (before) params.set("before", before);
     setData(null);
     setError("");
-    api("audit?" + params).then(
+    api(before ? "audit?before=" + before : "audit").then(
       (result) => { if (active) setData(result); },
       () => { if (active) setError("Could not load the audit log."); },
     );
     return () => { active = false; };
-  }, [site, before, refreshes]);
+  }, [before, refreshes]);
 
   return (
-    <>
+    <article id="audit">
+      <h2>Audit log</h2>
       {error ? <p role="alert">{error}</p> : !data ? <p role="status">Loading activity…</p> :
         data.events.length ? (
           <div className="table-wrap audit-table">
-            <table aria-label={site ? "Website audit log" : "Account activity"}>
-              <thead><tr><th>Time (UTC)</th><th>Event</th><th>Actor</th><th>Details</th></tr></thead>
+            <table aria-label="Audit log">
+              <thead><tr><th>Time (UTC)</th><th>Event</th><th>Website</th><th>Actor</th><th>Details</th></tr></thead>
               <tbody>
                 {data.events.map((event) => (
                   <tr key={event.id}>
                     <td><time dateTime={event.created}>{new Date(event.created).toISOString().slice(0, 19).replace("T", " ")}</time></td>
                     <td>{labels[event.action] || event.action}</td>
+                    <td>{event.site_name || event.site || "—"}</td>
                     <td>{event.actor || "—"}</td>
                     <td>{details(event) || "—"}</td>
                   </tr>
@@ -76,22 +75,6 @@ function AuditEntries({ site }) {
         {before && <button type="button" onClick={() => setCursors(cursors.slice(0, -1))}>Newer</button>}
         {data?.next && <button type="button" onClick={() => setCursors([...cursors, data.next])}>Older</button>}
       </div>
-    </>
-  );
-}
-
-export function AuditLog({ site, owner }) {
-  const [scope, setScope] = useState("site");
-  return (
-    <article id="audit">
-      <h2>Audit log</h2>
-      {owner && (
-        <div className="audit-controls" role="group" aria-label="Audit log scope">
-          <button type="button" aria-pressed={scope === "site"} onClick={() => setScope("site")}>This website</button>
-          <button type="button" aria-pressed={scope === "account"} onClick={() => setScope("account")}>Account activity</button>
-        </div>
-      )}
-      <AuditEntries key={scope} site={scope === "site" ? site : null} />
     </article>
   );
 }

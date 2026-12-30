@@ -29,6 +29,10 @@
 .wordmark {
   font-family: var(--font-sans);
   font-weight: 700;
-  letter-spacing: normal;
+  letter-spacing: -0.025em;
+  -webkit-text-stroke: 0.028em currentColor;
   white-space: nowrap;
+}
+:root[data-theme="dark"] .brand-roundel {
+  filter: invert(1);
 }

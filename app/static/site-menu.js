@@ -12,7 +12,7 @@
       const header = document.querySelector("[data-site-menu]");
       const themeToggle = header.querySelector(".site-theme-toggle");
       const menuButton = header.querySelector(".mobile-nav-toggle");
-      const items = header.querySelectorAll("[data-mobile-nav]");
+      const items = header.querySelectorAll("[data-mobile-nav]:not(.site-theme-toggle)");
       const mobile = matchMedia("(max-width: 760px)");
       document.body.insertAdjacentHTML(
         "beforeend",
@@ -28,12 +28,15 @@
     `,
       );
       const drawer = document.getElementById("mobile-nav");
+      const heading = drawer.querySelector(".mobile-nav-heading");
       const links = drawer.querySelector(".mobile-nav-links");
       function layout() {
-        if (mobile.matches) links.append(...items);
-        else if (items[0].parentElement === links) {
+        if (mobile.matches) {
+          heading.prepend(themeToggle);
+          links.append(...items);
+        } else if (themeToggle.parentElement === heading) {
           if (drawer.open) drawer.close();
-          menuButton.before(...items);
+          menuButton.before(themeToggle, ...items);
         }
       }
       layout();

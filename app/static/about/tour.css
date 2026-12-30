@@ -1,6 +1,6 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #111316;
+  --page: #000;
   --ink: #f0f2f5;
   --muted: #bdc4cf;
   --surface: #1c2026;
@@ -16,7 +16,6 @@
   --lavender: #2c2843;
   --blue-surface: #273d62;
   --badge-fill: #354f79;
-  --badge-hover: #3f5e90;
   --green-fill: #224537;
   --green-ink: #9ae4c2;
   --orange-ink: #ffc39c;
@@ -25,16 +24,13 @@
   --showcase: linear-gradient(125deg, #273858, #192742 55%, #253859);
   --showcase-edge: #9cbbff30;
 }
-:root[data-theme="dark"] .tour header {
-  background: var(--page);
-}
 :root[data-theme="dark"] .tour :is(p, li, .meta small, #totals div, .legend + small) {
   color: var(--muted);
 }
-:root[data-theme="dark"] .tour :is(.site-nav, #totals b, .links .lock) {
+:root[data-theme="dark"] .tour :is(#totals b, .links .lock) {
   color: var(--ink);
 }
-:root[data-theme="dark"] .tour a:not(.lock, .primary, .nav-repo, .widget-pages a, .jump a) {
+:root[data-theme="dark"] .tour a:not(.lock, .primary, .widget-pages a, .jump a) {
   color: var(--link);
 }
 :root[data-theme="dark"] .tour :is(.preview, article) {
@@ -46,18 +42,14 @@
 :root[data-theme="dark"] .tour .chart {
   fill: var(--muted);
 }
-:root[data-theme="dark"] .tour .primary {
-  background: #e3eafa;
-  border-color: #e3eafa;
-  color: #142034;
-}
-:root[data-theme="dark"] .tour .primary:hover {
-  background: white;
-}
 :root[data-theme="dark"] .tour .reader .dark {
   color: white;
 }
-:root[data-theme="dark"] .tour #copy-prompt img {
+:root[data-theme="dark"] .tour :is(
+  .widget-cookie-preview img,
+  .widget-toolbox-preview img,
+  img[src="/logos/openai.svg"]
+) {
   filter: invert(1);
 }
 body {
@@ -78,14 +70,6 @@ body {
 @media (prefers-reduced-motion: no-preference) {
   .marketing-header {
     transition: transform 200ms ease;
-  }
-}
-@media (max-width: 360px) {
-  .tour .site-nav .lock img {
-    width: 26px;
-  }
-  .tour .site-nav .primary {
-    padding-inline: 7px;
   }
 }
 .skip {
@@ -140,7 +124,7 @@ body {
   width: fit-content;
   max-width: 100%;
   margin: 14px auto 0;
-  padding: 5px 8px 5px 14px;
+  padding: 7px 14px;
   border-radius: 999px;
   background: var(--blue-surface, #e5f1ff);
   color: var(--link, #174993);
@@ -148,20 +132,12 @@ body {
   font-weight: 600;
 }
 .category .license-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding-inline: 10px;
-  border-radius: 999px;
-  background: var(--badge-fill, #d1e3fc);
-  color: var(--link, #174993);
-  font-size: 12px;
+  color: inherit;
   text-decoration: none;
   white-space: nowrap;
 }
 .tour .category .license-badge:hover {
-  background: var(--badge-hover, #c3daf9);
-  text-decoration: none;
+  text-decoration: underline;
 }
 .hero h1,
 .chapter h2,
@@ -190,6 +166,9 @@ body {
   font-size: clamp(17px, 1.6vw, 21px);
   line-height: 1.5;
 }
+.hero p {
+  text-wrap: balance;
+}
 .actions,
 .jump,
 .chart-tools,
@@ -205,19 +184,13 @@ body {
   justify-content: center;
   gap: 24px;
   font-weight: 600;
-  margin-bottom: 14px;
 }
 .actions a,
 .panel a,
-.wide-panel a,
-.trio a {
+.wide-panel a {
   text-decoration: none;
   font-weight: 600;
 }
-.hero small {
-  display: block;
-}
-.hero small,
 .tour .meta small {
   color: var(--muted, #62646a);
 }
@@ -339,8 +312,7 @@ body {
   color: var(--purple-ink, #5233a4);
 }
 .wide-panel,
-.pair,
-.trio {
+.pair {
   display: grid;
   gap: 24px;
   margin-top: 24px;
@@ -523,11 +495,6 @@ body {
 .paper p:last-child {
   margin-bottom: 0;
 }
-.periods b {
-  font-size: 36px;
-  color: var(--link, #1755d6);
-  margin-right: 10px;
-}
 #rating {
   margin-top: 24px;
   gap: 8px;
@@ -580,21 +547,6 @@ body {
 .terminal strong {
   color: white;
   font-weight: 550;
-}
-.terminal small {
-  color: #c7c9ce;
-}
-.trio {
-  grid-template-columns: repeat(3, 1fr);
-}
-.trio section {
-  padding: 30px;
-  background: var(--subtle, #f6f7f9);
-  border-radius: 26px;
-}
-.trio img {
-  width: 30px;
-  margin-bottom: 22px;
 }
 .faq {
   max-width: 880px;
@@ -681,8 +633,7 @@ body {
     display: none;
   }
   .wide-panel,
-  .pair,
-  .trio {
+  .pair {
     grid-template-columns: 100%;
     gap: 20px;
   }
@@ -982,7 +933,7 @@ body {
   margin: 18px auto;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hero > :where(.category, h1, p, .actions, small) {
+  .hero > :where(.category, h1, p, .actions) {
     animation: hero-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
   .hero > h1 {
@@ -991,7 +942,7 @@ body {
   .hero > p {
     animation-delay: 140ms;
   }
-  .hero > :is(.actions, small) {
+  .hero > .actions {
     animation-delay: 210ms;
   }
   .hero:focus-within > * {

@@ -244,6 +244,7 @@ async function run(browser, mode) {
             message: "Useful page",
             path: "/" + id,
             rating: 0,
+            rating_min: 1,
             rating_scale: 5,
           },
         ]);
@@ -429,9 +430,11 @@ async function main() {
       await dashboard.check("[name=feedback]");
       await dashboard.fill("[name=rating_low]", "Hard");
       await dashboard.fill("[name=rating_high]", "Easy");
-      await dashboard.click("[name=rating_scale] + .picker");
+      await dashboard.fill("[name=rating_min]", "3");
+      await dashboard.fill("[name=rating_scale]", "10");
+      await dashboard.click("[name=rating_style] + .picker");
       await dashboard
-        .getByRole("option", { name: "1 to 10", exact: true })
+        .getByRole("option", { name: "Stars", exact: true })
         .click();
       const custom = {
         banner_title: "Your privacy",
@@ -471,8 +474,13 @@ async function main() {
       await user.getByText(custom.banner_allow, { exact: true }).click();
       assert.equal((await user.context().cookies()).length, 2);
       await user.click(".tab");
-      await user.getByText("1 · Hard", { exact: true }).waitFor();
+      await user.getByText("3 · Hard", { exact: true }).waitFor();
       await user.getByText("10 · Easy", { exact: true }).waitFor();
+      const stars = user.locator(".rating:has(svg)");
+      assert.equal(await stars.count(), 8);
+      assert.equal(await stars.evaluateAll(
+        (buttons) => new Set(buttons.map((button) => button.getBoundingClientRect().top)).size,
+      ), 1);
       await user.click('[aria-label="10 out of 10"]');
       await user.fill("textarea", "A rated response");
       await user.click("form .primary");
@@ -491,10 +499,10 @@ async function main() {
       await user.getByText("Thank you for your feedback!").waitFor();
       await wait(2100);
       const report = await api("report/" + runs[0].id + "?days=7");
-      assert.equal(
-        report.feedback.find((r) => r.message === "A rated response").rating,
-        10,
-      );
+      const rated = report.feedback.find((r) => r.message === "A rated response");
+      assert.equal(rated.rating, 10);
+      assert.equal(rated.rating_min, 3);
+      assert.equal(rated.rating_scale, 10);
       assert.equal(
         report.feedback.find((r) => r.message === "A text-only response")
           .rating,

@@ -64,6 +64,8 @@ files = [
     "logos/gemini-color.svg",
     "lobe-icons-license.txt",
     "logos/kraken-small.svg",
+    "logos/browser-kraken.svg",
+    "logos/kraken-roundel.svg",
     "files.svg",
     "calendar-days.svg",
     "mouse-pointer-2.svg",

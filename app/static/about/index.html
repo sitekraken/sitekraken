@@ -17,7 +17,7 @@
       content="Bring privacy-first analytics, visitor feedback, and accessibility tools together on your own server."
     />
     <meta property="og:type" content="website" />
-    <link rel="icon" href="/logos/kraken-small.svg" />
+    <link rel="icon" href="/logos/kraken-roundel.svg" />
     <script src="/site-menu.js"></script>
     <link rel="stylesheet" href="/public.css" />
     <link rel="stylesheet" href="/about/tour.css" />
@@ -28,8 +28,8 @@
     <a class="skip" href="#main">Skip to content</a>
     <header class="marketing-header" data-site-menu>
       <nav class="site-nav" aria-label="Main">
-        <a class="lock" href="/"
-          ><img src="/logos/kraken-small.svg" alt="" width="35" /><span class="wordmark">SiteKraken</span></a
+        <a class="lock" href="/" aria-label="SiteKraken home"
+          ><img class="brand-roundel" src="/logos/kraken-roundel.svg" alt="" width="35" height="35" /></a
         >
         <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav>
           <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
@@ -41,13 +41,8 @@
           </svg>
           <span class="theme-label">Switch to dark mode</span>
         </button>
-        <a class="site-docs-link" href="/docs/" data-mobile-nav>
-          Docs
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h15m-6-6 6 6-6 6" />
-          </svg>
-        </a
-        ><a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
+        <a href="/docs/" data-mobile-nav>Docs</a>
+        <a class="primary" href="/demo/" data-mobile-nav>Try demo ↗</a>
         <button
           type="button"
           class="mobile-nav-toggle"
@@ -62,34 +57,28 @@
             <path class="menu-line-bottom" d="M4 18h16" />
           </svg>
         </button>
-        <a
-          class="nav-repo"
-          href="https://github.com/sitekraken/sitekraken"
-          aria-label="View SiteKraken on GitHub"
-          title="View repository on GitHub"
-        >
-          <img src="/logos/github.svg" alt="" width="20" height="20" />
-        </a>
       </nav>
     </header>
     <main id="main">
       <section class="hero">
         <img src="/logos/kraken.svg" alt="" width="94" height="94" />
         <div class="category">
-          <span>Self-hosted web analytics and visitor tools</span>
+          <span>Self-hosted</span>
+          <span aria-hidden="true">·</span>
+          <span>Privacy-first</span>
+          <span aria-hidden="true">·</span>
           <a class="license-badge" href="/license.txt">MIT license</a>
         </div>
         <h1>Analytics, feedback, accessibility, and more</h1>
         <p>
-          Track website traffic, clicks, and visitor journeys. Collect feedback
-          and manage accessibility tools, cookie consent, and sitewide
-          announcements from one self-hosted dashboard.
+          SiteKraken is a self-hosted platform for web analytics and visitor tools.
+          Manage traffic analytics, feedback, and more from one dashboard.
+          Connect your site with a single script&nbsp;tag.
         </p>
         <div class="actions">
           <a class="primary" href="/docs/#start">Get started →</a
           ><a href="/demo/">Explore the demo ↗</a>
         </div>
-        <small>Self-hosted · Privacy-first</small>
       </section>
       <nav class="jump" aria-label="Explore SiteKraken" hidden>
         <a href="#analytics">Analytics</a><a href="#privacy">Privacy</a
@@ -103,7 +92,7 @@
       >
         <div class="preview">
           <div class="meta">
-            <b>Acme Corp</b><span class="online">18 live viewers</span
+            <b>SiteKraken</b><span class="online">248 live viewers</span
             ><small>Sample data</small>
           </div>
           <div id="totals"></div>
@@ -173,11 +162,11 @@
             are easy to find and which ones might need a clearer invitation.
           </p>
           <div class="paper">
-            <b>Clicks on /pricing</b>
-            <div class="bar-list">
-              <span>Start trial <b>1,204</b></span
-              ><span>Compare plans <b>812</b></span
-              ><span>Read the guide <b>329</b></span>
+            <b>Top clicks</b>
+            <div class="bar-list" id="sample-clicks">
+              <span>Compare plans <b>28,249</b></span
+              ><span>Explore features <b>23,466</b></span
+              ><span>Start trial <b>19,200</b></span>
             </div>
           </div>
         </section>
@@ -200,44 +189,44 @@
         </ol>
       </section>
       <div class="chapter" id="privacy">
-        <h2>Decide what to <em>keep</em></h2>
+        <h2>Privacy-first by <em>default</em></h2>
       </div>
       <div class="pair">
         <section class="panel mint">
-          <small>Cookie controls</small>
-          <h2>Start without cookies</h2>
+          <small>Privacy-first analytics</small>
+          <h2>See traffic without cookies</h2>
           <p>
-            Learn which pages are popular without setting cookies. If you want
-            to recognize returning visitors, you can ask their permission first.
+            Visitor cookies are off by default. See what people use on your
+            site while collecting less visitor data.
           </p>
           <dl class="paper privacy-options">
             <div>
-              <dt>Cookie-free by default</dt>
-              <dd>
-                See page views and traffic trends without a visitor cookie.
-              </dd>
+              <dt>Page views and clicks</dt>
+              <dd>Find your most visited pages and most-used buttons and links.</dd>
             </div>
             <div>
-              <dt>Optional visitor recognition</dt>
-              <dd>
-                Enable the consent banner to ask before recognizing returning
-                browsers.
-              </dd>
+              <dt>Traffic trends over time</dt>
+              <dd>Compare daily page-view totals to see when traffic changes.</dd>
             </div>
           </dl>
         </section>
         <section class="panel ice">
-          <small>Traffic trends</small>
-          <h2>Compare this year to last</h2>
+          <small>Cookie consent</small>
+          <h2>Give visitors a choice</h2>
           <p>
-            See whether a busy month reflects a seasonal pattern or a change in
-            traffic. Compare it with the same month last year.
+            Use the built-in banner to let visitors accept or decline
+            SiteKraken tracking. They can revisit their choice in Cookie
+            settings.
           </p>
-          <div class="paper periods">
-            <p><b>90</b> days of detailed reports</p>
-            <p><b>24</b> months of daily totals</p>
+          <div class="paper widget-cookie-preview">
+            <img src="/cookie-icon.svg" alt="" width="24" height="24" />
+            <b>Cookies and analytics</b>
+            <p>Allow optional analytics cookies?</p>
+            <div class="widget-cookie-choices" aria-hidden="true">
+              <span>Decline</span><span>Allow</span>
+            </div>
           </div>
-          <a href="/docs/#traffic-history">Explore traffic history →</a>
+          <a href="/docs/#privacy">Explore cookie and privacy controls →</a>
         </section>
       </div>
       <div class="chapter" id="widgets">
@@ -302,7 +291,7 @@
           </div>
         </section>
         <span class="widget-step" id="widget-accessibility"></span>
-        <section class="wide-panel reverse lavender widget-card">
+        <section class="wide-panel lavender widget-card">
           <div>
             <small>Accessibility</small>
             <h2>Make reading more comfortable</h2>
@@ -394,50 +383,26 @@
       <section class="wide-panel night">
         <div>
           <small>Self-hosting</small>
-          <h2>Keep your data in your hands</h2>
+          <h2>Control your data and customize the code</h2>
           <p>
-            Host SiteKraken yourself so you decide where your data lives, which
-            sites send data, and who can see the results.
+            Run SiteKraken on your own server or cloud account. Choose where
+            analytics data is stored, which sites send it, and who can see
+            the results.
+          </p>
+          <p>
+            Keep your own copy of the MIT-licensed source code. Change how
+            widgets look, tailor reports to your team, or build integrations
+            with tools you already use.
           </p>
           <a href="/docs/#hosting">Compare hosting options →</a>
         </div>
         <div class="terminal">
-          <small>Example workspace</small>
-          <b>Acme Corp</b>
-          <div>Analytics hosted by <strong>Acme Corp</strong></div>
-          <div>Website <strong>acme.example</strong></div>
-          <div>Report access <strong>Invited team</strong></div>
+          <b>What you control</b>
+          <div>Hosting <strong>Your server or cloud</strong></div>
+          <div>Data and access <strong>Storage and team permissions</strong></div>
+          <div>Source code <strong>Widgets, reports, and integrations</strong></div>
         </div>
       </section>
-      <div class="trio">
-        <section>
-          <img src="/chart-no-axes-combined.svg" alt="" />
-          <h2>Keep pages responsive</h2>
-          <p>
-            Measure activity in the background so visitors can keep reading,
-            browsing, and shopping.
-          </p>
-          <a href="/docs/#reports">Explore the reports →</a>
-        </section>
-        <section>
-          <img src="/users.svg" alt="" />
-          <h2>Keep your team informed</h2>
-          <p>
-            Give teammates a shared view of what’s working. Let them explore
-            reports while you choose who can change settings.
-          </p>
-          <a href="/docs/#team">Manage roles →</a>
-        </section>
-        <section>
-          <img src="/code-xml.svg" alt="" />
-          <h2>Ask your own assistant</h2>
-          <p>
-            Bring traffic trends into the AI assistant you already use. Choose
-            which sites to share and keep access read-only.
-          </p>
-          <a href="/docs/#ai-setup">See how sharing works →</a>
-        </section>
-      </div>
       <div class="chapter" id="ai">
         <h2>Ask your <em>analytics</em></h2>
       </div>
@@ -480,14 +445,14 @@
         </div>
         <div class="paper chat">
           <div class="between">
-            <b>Acme Corp</b><small>Simulated chat · 30 days</small>
+            <b>SiteKraken</b><small>Simulated chat · 30 days</small>
           </div>
           <div class="conversation" aria-live="polite" aria-atomic="true">
             <p id="question">Which pages got the most views?</p>
             <div class="reply">
               <div class="speaker">
                 <img
-                  src="/logos/kraken-small.svg"
+                  src="/logos/browser-kraken.svg"
                   width="26"
                   height="26"
                   alt=""
@@ -496,7 +461,7 @@
               <div class="thinking" aria-hidden="true">•••</div>
               <div class="answer">
                 <p id="insight">
-                  The home page led with 38% of views. Pricing came next at 24%.
+                  The home page led with 29% of views. The docs were next at 15%.
                 </p>
                 <div id="breakdown"></div>
               </div>
@@ -638,19 +603,19 @@
         </details>
       </section>
       <section class="closing">
-        <img width="64" src="/logos/kraken.svg" alt="" />
-        <h2>See what you can learn</h2>
+        <img class="brand-roundel" width="64" src="/logos/kraken-roundel.svg" alt="" />
+        <h2>Download SiteKraken</h2>
         <p>
-          Explore Acme Corp’s traffic, visitor feedback, and accessibility
-          reports.
+          Get the source code and follow the setup guide to run SiteKraken on
+          your own server.
         </p>
-        <a class="primary" href="/demo/">Open the demo ↗</a>
+        <a class="primary" href="https://github.com/sitekraken/sitekraken">View on GitHub ↗</a>
       </section>
     </main>
     <footer>
       <div class="links">
         <a class="lock" href="/about/"
-          ><img src="/logos/kraken-small.svg" width="32" alt="" /><span class="wordmark">SiteKraken</span></a
+          ><img class="brand-roundel" src="/logos/kraken-roundel.svg" width="32" alt="" /><span class="wordmark">SiteKraken</span></a
         >
         <div>
           <b>Product</b><a href="/demo/">Interactive demo</a

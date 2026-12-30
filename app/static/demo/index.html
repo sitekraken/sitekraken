@@ -3,25 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Acme Corp · SiteKraken demo</title>
+    <title>SiteKraken · Sample dashboard</title>
     <script src="/site-menu.js"></script>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/demo/demo.js"></script>
     <link rel="stylesheet" href="/site-menu.css" />
-    <link rel="icon" href="/logos/kraken-small.svg" />
+    <link rel="icon" href="/logos/kraken-roundel.svg" />
   </head>
   <body>
     <header data-site-menu>
       <div class="wrap row demo-nav">
-        <a href="/" class="home"
-          ><strong
-            ><img
-              width="35"
-              src="/logos/kraken-small.svg"
-              alt=""
-            /><span class="wordmark">SiteKraken</span></strong
-          ></a
-        >
+        <a href="/" class="home" aria-label="SiteKraken home">
+          <img class="brand-roundel" width="35" height="35" src="/logos/kraken-roundel.svg" alt="" />
+        </a>
         <div class="spacer"></div>
         <button type="button" class="site-theme-toggle" aria-label="Switch to dark mode" data-mobile-nav>
           <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
@@ -33,13 +27,8 @@
           </svg>
           <span class="theme-label">Switch to dark mode</span>
         </button>
-        <a class="site-docs-link" href="/docs/" data-mobile-nav>
-          Docs
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 12h15m-6-6 6 6-6 6" />
-          </svg>
-        </a
-        ><a class="demo-link" href="/" data-mobile-nav>About SiteKraken</a>
+        <a href="/docs/" data-mobile-nav>Docs</a>
+        <a class="demo-link" href="/" data-mobile-nav>About SiteKraken</a>
         <button
           type="button"
           class="mobile-nav-toggle"
