@@ -1721,7 +1721,6 @@ summary .month-row {
     display: inline-flex;
     min-height: 44px;
     margin-left: auto;
-    border: 1px solid var(--edge, #ddd);
     padding-inline: 12px;
   }
   .admin-site {

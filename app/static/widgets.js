@@ -75,7 +75,7 @@ h3:first-child{margin-top:0}
 main{padding:18px 20px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tile{flex-direction:column;position:relative;font-size:13px;line-height:1.25;min-height:92px;padding:10px 4px}
-.tile[aria-pressed=true],.rating[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:transparent}
+.tile[aria-pressed=true],.rating:is([aria-pressed=true],[data-filled=true]){background:var(--accent);color:var(--ink);border-color:transparent}
 .tile[aria-pressed=true]:after{content:'✓';position:absolute;top:4px;right:7px}
 small{font-size:12px;color:#586174;margin-left:auto;overflow-wrap:anywhere}
 .widget-brand,.widget-brand a{display:inline-flex;align-items:center;gap:5px}

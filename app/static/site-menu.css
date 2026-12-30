@@ -44,7 +44,7 @@ button:is(.mobile-nav-toggle, .mobile-nav-close) {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--rule, #e1e4e9);
+  border: 0;
   border-radius: 30px;
   background: transparent;
   color: inherit;
@@ -54,9 +54,6 @@ button:is(.mobile-nav-toggle, .mobile-nav-close) {
 }
 .mobile-nav-close {
   display: inline-flex;
-}
-header[data-site-menu] .mobile-nav-toggle {
-  border: 1px solid var(--rule, #e1e4e9);
 }
 @media (max-width: 760px) {
   [data-site-menu-ready] header [data-mobile-nav] {
