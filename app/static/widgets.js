@@ -139,7 +139,7 @@ function addBrand(footer, name = "SiteKraken", href) {
   }
   if (builtIn) {
     const image = add(content, "img");
-    image.src = new URL("./logos/browser-kraken.svg", import.meta.url).href;
+    image.src = new URL("./logos/kraken-roundel.svg", import.meta.url).href;
     image.alt = "";
     image.referrerPolicy = "no-referrer";
   }
